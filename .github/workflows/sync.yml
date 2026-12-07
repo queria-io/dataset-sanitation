@@ -23,3 +23,4 @@ jobs:
       dataset_name: sanitation
     secrets:
       DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+      QUERIA_API_KEY: ${{ secrets.QUERIA_API_KEY }}

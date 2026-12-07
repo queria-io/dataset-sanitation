@@ -7,6 +7,7 @@ description: |-
   - 開設者の氏名・住所は収録しません
   - 同じ施設が配布元の一覧に 2 行載ることがあります。名称と所在地が同じでも 1 行にまとめません
   - 所在地は配布元の書き方のままで、頭に都道府県名を足しただけです。合併前の町村名のままの行もあります
+  - 緯度経度と市区町村コードは、所在地から Queria の geocoder（https://geocoder.queria.io）で求めたものです
 primary_key: [source_url, source_row]
 sources: [nagano, gifu, yokohama]
 columns:
@@ -32,6 +33,19 @@ columns:
   - name: phone
     title: 電話番号
     description: 配布元が書いているときだけ入る。横浜市の市外局番の無い番号には 045 を足した
+  - name: latitude
+    title: 緯度
+    description: 所在地から Queria の geocoder で求めた代表点（建物の位置ではない）。照合できなければ NULL
+  - name: longitude
+    title: 経度
+  - name: city_code
+    title: 市区町村コード
+    description: 所在地から geocoder で求めた市区町村（5 桁）。合併前の町村名で書かれた所在地は今の市区町村になる
+    entity: city
+  - name: geocoding_level
+    title: 照合の細かさ
+    description: geocoder の match_level（city・machiaza・parcel・rsdtdsp_rsdt など）。city なら市区町村までしか当たっていない
+    dimension: categorical
   - name: permit_number
     title: 確認番号・許可番号
   - name: confirmed_date

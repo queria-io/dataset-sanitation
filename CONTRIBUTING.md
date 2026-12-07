@@ -6,7 +6,7 @@
 
 ```bash
 uv sync
-uv run python main.py           # 取得して手元で dbt build（profiles.yml の環境変数が要る）
+uv run python main.py           # 取得して手元で dbt build（profiles.yml の環境変数と QUERIA_API_KEY が要る）
 scripts/build.sh                # 取得・ビルドして Queria に公開する
 ```
 

@@ -17,7 +17,7 @@
 
 | テーブル | 内容 |
 | --- | --- |
-| `registry.facility` | 1 行が配布元の一覧の 1 行 |
+| `registry.facility` | 1 行が配布元の一覧の 1 行。所在地から求めた緯度経度と市区町村コード付き |
 | `registry.source_file` | 取得したファイルの一覧 |
 
 ## 使い方
@@ -36,3 +36,4 @@ ORDER BY salons DESC;
 
 - 配布元ごとに、取得した時点で最新の全件一覧を読みます。一覧の更新は配布元によって毎月から年 1 回までまちまちです（`as_of_date`）
 - 一覧に載るのは届出をして使用の確認を受けた施設です。廃止の届出が出ていない閉店した施設が残ることがあります
+- 緯度経度と市区町村コード（`latitude`・`longitude`・`city_code`）は、所在地から [Queria の geocoder](https://geocoder.queria.io) で求めたものです。`geocoding_level` が `city` の行は市区町村の代表点です
