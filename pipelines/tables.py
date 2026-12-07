@@ -14,7 +14,6 @@ from pathlib import Path
 from urllib.parse import quote
 
 import openpyxl
-
 from shared.fetch import fetch
 
 # 出力の列ごとに、配布元が使う見出しの名前（完全一致、空白を除いて比べる）

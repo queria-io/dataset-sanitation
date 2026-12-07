@@ -20,6 +20,8 @@ jobs:
       - uses: astral-sh/setup-uv@v7
       - run: uv sync
       - run: uv run python -c "import main; main.download_lists()"
-        env:
-          QUERIA_API_KEY: ${{ secrets.QUERIA_API_KEY }}
+      # int_geocode（Python モデル）が pipelines を読むので、リポジトリの直下を import の対象にする
       - run: uv run dbt build --profiles-dir ci
+        env:
+          PYTHONPATH: .
+          QUERIA_API_KEY: ${{ secrets.QUERIA_API_KEY }}
