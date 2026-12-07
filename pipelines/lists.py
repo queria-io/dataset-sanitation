@@ -105,7 +105,7 @@ def page_links(url: str, pattern: str) -> list[tuple[str, re.Match]]:
     """掲載ページのリンクのうち pattern に合うものを (絶対 URL, マッチ) で返す"""
     page = fetch(url, user_agent=USER_AGENT).decode("utf-8", errors="replace")
     found = {}
-    for href in re.findall(r'href="([^"]+)"', page):
+    for href in re.findall(r'href=["\']([^"\']+)["\']', page):
         if m := re.search(pattern, href):
             found.setdefault(urljoin(url, href), m)
     return list(found.items())
@@ -380,7 +380,9 @@ def bodik(
                     city,
                     area_code,
                     to_date(
-                        re.sub(r"\d{4}\((令和\d+)\)年", r"\1年", resource.get("name") or "")
+                        re.sub(
+                            r"\d{4}\((令和\d+)\)年", r"\1年", resource.get("name") or ""
+                        )
                     ),
                 ),
             )
@@ -430,11 +432,19 @@ def bodik_grouped(
             if month_end:
                 first = to_date(month_end[1] + "1日")
                 if first:
-                    as_of = first.replace(day=calendar.monthrange(first.year, first.month)[1])
+                    as_of = first.replace(
+                        day=calendar.monthrange(first.year, first.month)[1]
+                    )
             reader = table_reader(
                 KINDS[kind], jurisdiction, prefecture, city=jurisdiction, as_of=as_of
             )
-            found.append((resource["url"], page, require_facilities(reader, f"{package}: {name}")))
+            found.append(
+                (
+                    resource["url"],
+                    page,
+                    require_facilities(reader, f"{package}: {name}"),
+                )
+            )
         return found
 
     return files
@@ -484,7 +494,9 @@ def maebashi() -> list[tuple[str, str, Reader]]:
                 ]
                 if len(members) != 1:
                     raise SystemExit(f"{package}: {kind}の一覧が一つに定まらない")
-                load = table_reader(kind, "前橋市", "群馬県", city="前橋市", as_of=as_of)
+                load = table_reader(
+                    kind, "前橋市", "群馬県", city="前橋市", as_of=as_of
+                )
                 rows = iter(load(zipfile.Path(archive, members[0])))
                 first = next(rows, None)
                 if first is None:
@@ -515,12 +527,26 @@ def hamamatsu() -> list[tuple[str, str, Reader]]:
     ]
 
 
+KUMAMOTO_PAGES = {50: "理容所", 51: "美容所", 52: "クリーニング所"}
+
+
+def kumamoto() -> list[tuple[str, str, Reader]]:
+    """熊本市。種類ごとのページに、年度初めの全件一覧と、その後の新規開設の一覧（月ごとのシート）の Excel"""
+    files = []
+    for page_id, kind in KUMAMOTO_PAGES.items():
+        page = f"https://www.city.kumamoto.jp/dynamic/opendata/pub/detail.aspx?c_id=38&id={page_id}"
+        reader = table_reader(kind, "熊本市", "熊本県", area_code="096")
+        files += [(url, page, reader) for url, _ in page_links(page, r"\.xlsx$")]
+    return files
+
+
 SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]] = {
     # id: (公開した自治体, ライセンス, 取得するファイルの一覧)
     "nagano": ("長野県", "CC-BY-4.0", nagano),
     "yokohama": ("横浜市", "CC-BY-4.0", yokohama),
     "gifu": ("岐阜県・岐阜市", "CC-BY-2.0", gifu),
     "hamamatsu": ("浜松市", "CC-BY", hamamatsu),
+    "kumamoto_city": ("熊本市", "CC-BY-4.0", kumamoto),
     "shizuoka_city": (
         "静岡市",
         "CC-BY",

@@ -3,13 +3,13 @@ title: 理容所・美容所・クリーニング所
 description: |-
   都道府県・市が公開する理容所・美容所・クリーニング所の一覧です。1 行が配布元の一覧の 1 行です。
 
-  - 配布元ごとに、取得した時点で最新の全件一覧だけを読みます。as_of_date がその一覧の基準日です
+  - 配布元ごとに、取得した時点で最新の全件一覧を読みます。熊本市だけは年度初めの全件一覧に、その後の新規開設の一覧を足します。as_of_date がその一覧の基準日です
   - 開設者の氏名・住所は収録しません。前橋市では事業者の希望で公開一覧に載らない施設があります
   - 同じ施設が配布元の一覧に 2 行載ることがあります。名称と所在地が同じでも 1 行にまとめません
   - 所在地は配布元の書き方のままで、配布元が省略した都道府県名と、一部の配布元では市区名を先頭に補っています。合併前の町村名のままの行や、市町村名の抜けた行（大分県）もあります
   - 緯度経度と市区町村コードは、所在地から Queria の geocoder（https://geocoder.queria.io）で求めたものです
 primary_key: [source_url, source_row]
-sources: [nagano, gifu, yokohama, bodik, hamamatsu]
+sources: [nagano, gifu, yokohama, bodik, hamamatsu, kumamoto_city]
 columns:
   - name: source_id
     title: 配布元の ID

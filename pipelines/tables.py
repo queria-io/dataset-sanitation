@@ -36,10 +36,27 @@ HEADERS = {
         "クリーニングの所名称",
     ),
     "name_detail": ("施設名称２（営業所名）",),
-    "address": ("施設所在地", "施設_所在地", "施設住所", "所在地_連結表記", "所在地", "営業所所在地"),
-    "phone": ("施設電話番号", "施設_電話番号", "電話番号", "ＴＥＬ１", "施設TEL", "施設ＴＥＬ"),
+    "address": (
+        "施設所在地",
+        "施設_所在地",
+        "施設住所",
+        "所在地_連結表記",
+        "所在地",
+        "営業所所在地",
+        "営業所所在地1",
+    ),
+    "phone": (
+        "施設電話番号",
+        "施設_電話番号",
+        "電話番号",
+        "ＴＥＬ１",
+        "施設TEL",
+        "施設ＴＥＬ",
+        "営業所電話番号",
+    ),
     "confirmed_date": (
         "確認年月日",
+        "確認日",
         "検査確認日",
         "確認（許可）日",
         "確認通知年月日",
@@ -59,7 +76,14 @@ HEADERS = {
         "最新の確認記号及び番号",
         "許可（登録）番号",
     ),
-    "business_form": ("種別", "区分", "業態等", "施設（種別）等", "詳細業種"),
+    "business_form": (
+        "クリーニング所形態",
+        "種別",
+        "区分",
+        "業態等",
+        "施設（種別）等",
+        "詳細業種",
+    ),
     "industry": ("業種",),
 }
 EXCEL_EPOCH = date(1899, 12, 30)
@@ -99,7 +123,11 @@ def excel_rows(path: Path) -> Iterator[list]:
 
 def records(path: Path | ZipPath) -> Iterator[dict]:
     """見出しの名前を出力の列名に置き換えた dict を返す。見出しの無いシート・ファイルは何も返さない"""
-    rows = excel_rows(path) if isinstance(path, Path) and path.suffix in (".xlsx", ".xlsm") else csv_rows(path)
+    rows = (
+        excel_rows(path)
+        if isinstance(path, Path) and path.suffix in (".xlsx", ".xlsm")
+        else csv_rows(path)
+    )
     columns = None
     for row in rows:
         names = [key(c) for c in row]
