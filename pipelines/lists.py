@@ -1,4 +1,4 @@
-"""都道府県・市が公開する理容所・美容所・クリーニング所の一覧を取得し、1 つの形にそろえる。
+"""都道府県・市が公開する理容所・美容所・クリーニング所と食品営業施設の一覧を取得し、1 つの形にそろえる。
 
 配布元ごとに掲載ページから最新の全件一覧のリンクを読み取り、ファイルを取得して行を取り出す。
 開設者の氏名（個人名）は取り込まない。
@@ -36,6 +36,7 @@ COLUMNS = {
     "source_id": "VARCHAR",
     "publisher": "VARCHAR",
     "facility_type": "VARCHAR",
+    "business_type": "VARCHAR",
     "business_form": "VARCHAR",
     "name": "VARCHAR",
     "address": "VARCHAR",
@@ -50,7 +51,7 @@ COLUMNS = {
     "source_row": "INTEGER",
 }
 
-TYPES = {"理容所", "美容所", "クリーニング所"}
+TYPES = {"理容所", "美容所", "クリーニング所", "食品営業施設"}
 ERA = {
     "M": 1867,
     "T": 1911,
@@ -64,7 +65,7 @@ ERA = {
     "令和": 2018,
 }
 WAREKI = re.compile(
-    r"(明治|大正|昭和|平成|令和|[MTSHR])\s*(\d+|元)\s*[.年]\s*(\d+)\s*[.月]\s*(\d+)"
+    r"(明治|大正|昭和|平成|令和|[MTSHR])\s*(\d+|元)\s*[./年]\s*(\d+)\s*[./月]\s*(\d+)"
 )
 
 
@@ -87,7 +88,9 @@ def to_date(value) -> date | None:
             )
         except ValueError:
             return None
-    if m := re.fullmatch(r"(\d{4})[-/年]?(\d{1,2})[-/月]?(\d{1,2})日?", text.strip()):
+    # 横須賀市の「1956/7/20:00」は 1956/7/2 の 0:00
+    text = re.sub(r"^(\d{4}/\d{1,2}/\d{1,2})0:00$", r"\1", text.strip())
+    if m := re.fullmatch(r"(\d{4})[-/年]?(\d{1,2})[-/月]?(\d{1,2})日?", text):
         try:
             return date(*map(int, m.groups()))
         except ValueError:
@@ -299,7 +302,8 @@ def place(address: str | None, prefecture: str, city: str | None = None) -> str 
 
 def phone_number(value, area_code: str | None) -> str | None:
     """市外局番の無い番号（四日市市の「345-2783」）に足す。携帯の番号もそのまま残す"""
-    phone = clean(value)
+    # 「(0564)54-5455」の括弧の市外局番をハイフンにする
+    phone = clean(re.sub(r"^\((\d+)\)", r"\1-", str(value))) if value is not None else None
     if phone and area_code and len(re.sub(r"\D", "", phone)) <= 8:
         return f"{area_code}-{phone}"
     return phone
@@ -324,6 +328,12 @@ def table_reader(
                 continue
             yield {
                 "facility_type": kind,
+                # 「① 飲食店営業」の丸数字を外す
+                "business_type": clean(
+                    re.sub(
+                        r"^[①-⑳㉑-㉟㊱-㊿]\s*", "", clean(r.get("business_type")) or ""
+                    )
+                ),
                 "business_form": form,
                 "name": name,
                 "address": place(address, prefecture, city),
@@ -337,7 +347,12 @@ def table_reader(
     return reader
 
 
-KINDS = {"理容": "理容所", "美容": "美容所", "クリーニング": "クリーニング所"}
+KINDS = {
+    "理容": "理容所",
+    "美容": "美容所",
+    "クリーニング": "クリーニング所",
+    "食品": "食品営業施設",
+}
 
 
 def bodik(
@@ -347,7 +362,7 @@ def bodik(
     city: str | None = None,
     area_code: str | None = None,
 ) -> Callable[[], list[tuple[str, str, Reader]]]:
-    """BODIK に載る自治体の一覧。packages はパッケージ名→種類（理容・美容・クリーニング）"""
+    """BODIK に載る自治体の一覧。packages はパッケージ名→種類（理容・美容・クリーニング・食品）"""
 
     def files() -> list[tuple[str, str, Reader]]:
         found = tables.bodik_packages(list(packages), USER_AGENT)
@@ -452,7 +467,11 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
         bodik(
             "三重県",
             "三重県",
-            {"240001_barbar": "理容", "240001_hair_dressing": "美容"},
+            {
+                "240001_barbar": "理容",
+                "240001_hair_dressing": "美容",
+                "240001_food_business_all": "食品",
+            },
         ),
     ),
     "yokkaichi": (
@@ -465,6 +484,8 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
                 "242021_00111": "理容",
                 "242021_00112": "美容",
                 "242021_00113": "クリーニング",
+                "242021_00131": "食品",
+                "242021_00136": "食品",
             },
             area_code="059",
         ),
@@ -492,6 +513,7 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
                 "122041_20260401_seikatsueisei-eigyoushisetsu_riyousyo": "理容",
                 "122041_20260401_seikatsueisei-eigyoushisetsu_biyousyo": "美容",
                 "122041_20260401_seikatsueisei-eigyoushisetsu_kuri-ninngu": "クリーニング",
+                "122041_shokuhineigyoukyokasisetu": "食品",
             },
         ),
     ),
@@ -546,6 +568,7 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
                 "422011_riyosho_all": "理容",
                 "422011_biyosho_all": "美容",
                 "422011_cleners_all": "クリーニング",
+                "422011_food_business_all": "食品",
             },
         ),
     ),
@@ -563,6 +586,70 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
             },
             city="鹿角市",
         ),
+    ),
+    "nagasaki": (
+        "長崎県",
+        "CC-BY-4.0",
+        bodik("長崎県", "長崎県", {"420000_foodbusinesslicense": "食品"}),
+    ),
+    "yokosuka": (
+        "横須賀市",
+        "CC-BY-4.0",
+        bodik(
+            "横須賀市",
+            "神奈川県",
+            {"142018_00_18_syokuhin_all": "食品"},
+            city="横須賀市",
+            area_code="046",
+        ),
+    ),
+    "maebashi": (
+        "前橋市",
+        "CC-BY-4.0",
+        bodik("前橋市", "群馬県", {"102016_eiseikensa01": "食品"}, city="前橋市"),
+    ),
+    "toyota": (
+        "豊田市",
+        "CC-BY-4.0",
+        bodik(
+            "豊田市",
+            "愛知県",
+            {"232114_permit_food_facility": "食品"},
+            city="豊田市",
+            area_code="0565",
+        ),
+    ),
+    "okazaki": (
+        "岡崎市",
+        "CC-BY-4.0",
+        bodik("岡崎市", "愛知県", {"232025_food_business_all": "食品"}, city="岡崎市"),
+    ),
+    "higashiosaka": (
+        "東大阪市",
+        "CC-BY-4.0",
+        bodik("東大阪市", "大阪府", {"272272_15": "食品"}, city="東大阪市"),
+    ),
+    "toyonaka": (
+        "豊中市",
+        "CC-BY-4.0",
+        bodik("豊中市", "大阪府", {"272035_food_business": "食品"}, city="豊中市"),
+    ),
+    "wakayama_city": (
+        "和歌山市",
+        "JP-PDL-1.0",
+        bodik(
+            "和歌山市", "和歌山県", {"302015_food_business": "食品"}, city="和歌山市"
+        ),
+    ),
+    "okinawa": (
+        "沖縄県",
+        "CC-BY-4.0",
+        bodik("沖縄県", "沖縄県", {"470007_syokuhin": "食品"}),
+    ),
+    "nagomi": (
+        "和水町",
+        "CC-BY-4.0",
+        bodik("和水町", "熊本県", {"433691_foodbusiness": "食品"}, city="玉名郡和水町"),
     ),
 }
 
