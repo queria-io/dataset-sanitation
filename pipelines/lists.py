@@ -22,10 +22,10 @@ from urllib.parse import quote, urljoin
 
 import duckdb
 import openpyxl
+from shared.fetch import fetch, fetch_file
 
 from pipelines import tables
 from pipelines.source_file import write_source_files
-from shared.fetch import fetch, fetch_file
 
 logger = logging.getLogger("pipelines")
 
