@@ -3,17 +3,16 @@
 所在地ごとに 1 回だけ問い合わせ、25 件ずつの一括変換（POST /v1/forward/batch）で呼ぶ。
 API キーは環境変数 QUERIA_API_KEY で渡す。
 
-出力: data/geocode.parquet（address・latitude・longitude・lg_code・match_level・coordinates_level）
+dbt の intermediate のモデル int_geocode から呼ぶ。
 """
 
 import json
 import logging
 import os
 import time
-from pathlib import Path
 from urllib.request import Request
 
-import duckdb
+import pyarrow as pa
 
 from shared.fetch import request
 
@@ -24,14 +23,16 @@ ENDPOINT = "https://geocoder.queria.io/v1/forward/batch"
 BATCH = 25
 # 無料のキーは 1 分に 300 回まで
 INTERVAL = 60 / 280
-COLUMNS = {
-    "address": "VARCHAR",
-    "latitude": "DOUBLE",
-    "longitude": "DOUBLE",
-    "lg_code": "VARCHAR",
-    "match_level": "VARCHAR",
-    "coordinates_level": "VARCHAR",
-}
+SCHEMA = pa.schema(
+    [
+        ("address", pa.string()),
+        ("latitude", pa.float64()),
+        ("longitude", pa.float64()),
+        ("lg_code", pa.string()),
+        ("match_level", pa.string()),
+        ("coordinates_level", pa.string()),
+    ]
+)
 
 
 def batch(addresses: list[str], key: str) -> list[dict]:
@@ -58,16 +59,10 @@ def batch(addresses: list[str], key: str) -> list[dict]:
     return rows
 
 
-def geocode(facility: Path, output: Path) -> None:
+def geocode(addresses: list[str]) -> pa.Table:
     key = os.environ.get("QUERIA_API_KEY")
     if not key:
         raise SystemExit("QUERIA_API_KEY が無い（geocoder の API キー）")
-    addresses = [
-        r[0]
-        for r in duckdb.sql(
-            f"select distinct address from '{facility}' where address is not null"
-        ).fetchall()
-    ]
     rows = []
     for start in range(0, len(addresses), BATCH):
         rows += batch(addresses[start : start + BATCH], key)
@@ -77,11 +72,4 @@ def geocode(facility: Path, output: Path) -> None:
         len(rows),
         sum(r["latitude"] is not None for r in rows),
     )
-    lines = output.with_suffix(".jsonl")
-    lines.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
-    con = duckdb.connect()
-    con.execute(
-        f"copy (select * from read_json('{lines}', format = 'newline_delimited', columns = {COLUMNS})) to '{output}'"
-    )
-    con.close()
-    lines.unlink()
+    return pa.Table.from_pylist(rows, schema=SCHEMA)
