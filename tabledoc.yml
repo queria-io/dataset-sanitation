@@ -4,13 +4,13 @@ title: 理容所・美容所・クリーニング所の一覧
 description: |-
   都道府県・市が公開する理容所・美容所・クリーニング所の一覧を、1 つの形にそろえたデータセットです。保健所に開設の届出をし、使用の確認を受けた施設が載ります。施設名・所在地・電話番号・確認年月日を収録し、毎月取り直します。開設者の氏名は収録しません。
 
-  収録している配布元は、長野県（長野市・松本市を除く）・岐阜県・岐阜市・横浜市と、BODIK オープンデータカタログに一覧を載せている大阪府・三重県・大分県・静岡市・福岡市・寝屋川市・四日市市・大津市・船橋市・目黒区・大分市・長崎市・鹿角市、静岡県オープンデータカタログの浜松市です。配布元ごとの出典は各行の publisher・source_url・license_id 列にあります。
+  収録している配布元は、長野県（長野市・松本市を除く）・岐阜県・岐阜市・横浜市と、BODIK オープンデータカタログに一覧を載せている大阪府・三重県・大分県・静岡市・福岡市・寝屋川市・四日市市・大津市・船橋市・目黒区・大分市・長崎市・鹿角市・北九州市・豊田市・横須賀市・豊中市・前橋市、静岡県オープンデータカタログの浜松市です。配布元ごとの出典は各行の publisher・source_url・license_id 列にあります。
 
   出典：
   - 長野県 食品・生活衛生課オープンデータ（https://www.pref.nagano.lg.jp/shokusei/kenko/shokuhin/seikatsu/opendata.html、CC BY 4.0）を加工して作成
   - 岐阜県オープンデータカタログ 理容所・美容所届出施設一覧（岐阜県・岐阜市、https://gifu-opendata.pref.gifu.lg.jp/、CC BY）を加工して作成
   - 横浜市 環境衛生関係施設のデータ（https://www.city.yokohama.lg.jp/kurashi/sumai-kurashi/seikatsu/kaiteki/kankyodata.html、CC BY 4.0）を加工して作成
-  - BODIK オープンデータカタログ（https://data.bodik.jp/）に各自治体が載せた理容所・美容所・クリーニング所の一覧（CC BY 4.0 または CC BY、行ごとの license_id のとおり）を加工して作成
+  - BODIK オープンデータカタログ（https://data.bodik.jp/）に各自治体が載せた理容所・美容所・クリーニング所の一覧（CC BY 4.0、CC BY 2.1 日本、または CC BY、行ごとの license_id のとおり）を加工して作成
   - 静岡県オープンデータカタログ 浜松市 理容所台帳・美容所台帳・クリーニング所台帳（https://opendata.pref.shizuoka.jp/、CC BY）を加工して作成
 topics:
   - 理容所
@@ -25,6 +25,7 @@ language: ja
 licenses:
   - CC-BY-4.0
   - CC-BY-2.0
+  - CC-BY-2.1-JP
   - id: CC-BY
     title: クリエイティブ・コモンズ 表示（バージョンの指定なし）
     url: https://opendefinition.org/licenses/cc-by/
@@ -117,6 +118,26 @@ contributors:
   - id: kazuno
     title: 鹿角市
     url: https://www.city.kazuno.lg.jp/
+    roles: [rightsHolder]
+  - id: kitakyushu
+    title: 北九州市
+    url: https://www.city.kitakyushu.lg.jp/
+    roles: [rightsHolder]
+  - id: toyota
+    title: 豊田市
+    url: https://www.city.toyota.aichi.jp/
+    roles: [rightsHolder]
+  - id: yokosuka
+    title: 横須賀市
+    url: https://www.city.yokosuka.kanagawa.jp/
+    roles: [rightsHolder]
+  - id: toyonaka
+    title: 豊中市
+    url: https://www.city.toyonaka.osaka.jp/
+    roles: [rightsHolder]
+  - id: maebashi
+    title: 前橋市
+    url: https://www.city.maebashi.gunma.jp/
     roles: [rightsHolder]
 
 spatial_coverage: [JP]
