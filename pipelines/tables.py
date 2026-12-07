@@ -1,0 +1,153 @@
+"""列名で読む一覧（CSV・TSV・Excel）と、BODIK のオープンデータカタログからの取得。
+
+自治体ごとに列の名前と並びが違うので、見出しの名前で列を選ぶ。見出しは先頭の数行に
+施設名と所在地の列がそろって出てくる行とする（表題や注記の行を飛ばすため）。
+"""
+
+import csv
+import io
+import json
+import re
+from collections.abc import Iterator
+from datetime import date, timedelta
+from pathlib import Path
+from urllib.parse import quote
+
+import openpyxl
+
+from shared.fetch import fetch
+
+# 出力の列ごとに、配布元が使う見出しの名前（完全一致、空白を除いて比べる）
+HEADERS = {
+    "name": (
+        "施設名称",
+        "施設_名称",
+        "屋号",
+        "施設屋号",
+        "理容所名称",
+        "美容所名称",
+        "理容所の名称",
+        "美容所の名称",
+        "クリーニング所の名称",
+        "取次所の名称",
+        "クリーニングの所名称",
+    ),
+    "address": ("施設所在地", "施設_所在地", "施設住所", "所在地_連結表記", "所在地"),
+    "phone": ("施設電話番号", "施設_電話番号", "電話番号", "ＴＥＬ１"),
+    "confirmed_date": (
+        "確認年月日",
+        "検査確認日",
+        "確認（許可）日",
+        "確認通知年月日",
+        "許可日",
+        "検査確認年月日",
+    ),
+    "permit_number": (
+        "確認番号",
+        "指令番号",
+        "許可番号",
+        "確認通知番号",
+        "確認済証番号",
+        "最新の確認記号及び番号",
+    ),
+    "business_form": ("種別", "区分", "業態等", "施設（種別）等"),
+}
+EXCEL_EPOCH = date(1899, 12, 30)
+NOT_FULL = re.compile(r"(新規|廃止|廃業|承継|変更)(施設|届出|開設|許可|一覧|（|】)")
+
+
+def key(value) -> str:
+    return re.sub(r"\s", "", str(value or ""))
+
+
+def decode(data: bytes) -> str:
+    """配布元の文字コードはファイルごとに違う（UTF-16・UTF-8・Shift_JIS）"""
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff") or data[1:2] == b"\x00":
+        return data.decode("utf-16")
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return data.decode("cp932")
+
+
+def csv_rows(path: Path) -> Iterator[list]:
+    """区切りはタブかカンマ。1 行全体を引用符でくくったタブ区切り（目黒区）は中を読み直す"""
+    text = decode(path.read_bytes())
+    first = text.split("\n", 1)[0]
+    delimiter = "\t" if "\t" in first else ","
+    for row in csv.reader(io.StringIO(text), delimiter=delimiter):
+        if len(row) == 1 and "\t" in row[0]:
+            row = next(csv.reader([row[0]], delimiter="\t"))
+        yield row
+
+
+def excel_rows(path: Path) -> Iterator[list]:
+    workbook = openpyxl.load_workbook(path, read_only=True, data_only=True)
+    for sheet in workbook.worksheets:
+        yield from (list(r) for r in sheet.iter_rows(values_only=True))
+
+
+def records(path: Path) -> Iterator[dict]:
+    """見出しの名前を出力の列名に置き換えた dict を返す。見出しの無いシート・ファイルは何も返さない"""
+    rows = excel_rows(path) if path.suffix in (".xlsx", ".xlsm") else csv_rows(path)
+    columns = None
+    for row in rows:
+        names = [key(c) for c in row]
+        found = {
+            field: names.index(h)
+            for field, heads in HEADERS.items()
+            for h in heads
+            if h in names
+        }
+        if "name" in found and "address" in found:
+            columns = found
+            continue
+        if columns and any(c not in (None, "") for c in row):
+            yield {
+                field: row[i] if i < len(row) else None for field, i in columns.items()
+            }
+
+
+def to_excel_date(value) -> date | None:
+    """Excel の日付のシリアル値（数値のまま入っているもの）"""
+    if isinstance(value, (int, float)) and 1 < value < 80000:
+        return EXCEL_EPOCH + timedelta(days=int(value))
+    return None
+
+
+# ---- カタログ ----
+
+BODIK_API = "https://data.bodik.jp/api/3"
+FORMATS = ("csv", "xlsx")
+
+
+def latest_full(resources: list[dict]) -> dict | None:
+    """新規・廃止などの差分の一覧を除き、いちばん新しい全件一覧"""
+    candidates = [
+        r
+        for r in resources
+        if (r.get("format") or "").lower().strip(".") in FORMATS
+        and not NOT_FULL.search(r.get("name") or "")
+    ]
+    return max(
+        candidates,
+        key=lambda r: r.get("last_modified") or r.get("created") or "",
+        default=None,
+    )
+
+
+def bodik_packages(packages: list[str], user_agent: str) -> list[tuple[str, str, dict]]:
+    """BODIK の CKAN から、パッケージごとに最新の全件一覧を (ファイルの URL, 掲載ページ, リソース)"""
+    found = []
+    for package in packages:
+        body = fetch(
+            f"{BODIK_API}/action/package_show?id={quote(package)}",
+            user_agent=user_agent,
+        )
+        resource = latest_full(json.loads(body)["result"]["resources"])
+        if resource is None:
+            raise SystemExit(f"{package}: 全件一覧のリソースが無い")
+        found.append(
+            (resource["url"], f"https://data.bodik.jp/dataset/{package}", resource)
+        )
+    return found

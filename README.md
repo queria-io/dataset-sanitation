@@ -9,9 +9,16 @@
 | [長野県 食品・生活衛生課オープンデータ](https://www.pref.nagano.lg.jp/shokusei/kenko/shokuhin/seikatsu/opendata.html) | 長野県（長野市・松本市を除く） | 理容所・美容所・クリーニング所 | CC BY 4.0 |
 | [岐阜県オープンデータカタログ](https://gifu-opendata.pref.gifu.lg.jp/) | 岐阜県・岐阜市 | 理容所・美容所 | CC BY |
 | [横浜市 環境衛生関係施設のデータ](https://www.city.yokohama.lg.jp/kurashi/sumai-kurashi/seikatsu/kaiteki/kankyodata.html) | 横浜市 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [BODIK オープンデータカタログ](https://data.bodik.jp/) 大阪府 | 大阪府（保健所を置く市を除く） | 理容所・美容所 | CC BY 4.0 |
+| [BODIK](https://data.bodik.jp/) 三重県 | 三重県（四日市市を除く） | 理容所・美容所 | CC BY 4.0 |
+| [BODIK](https://data.bodik.jp/) 大分県 | 大分県（大分市を除く） | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [BODIK](https://data.bodik.jp/) 静岡市・福岡市・大津市 | 各市 | 理容所・美容所・クリーニング所 | CC BY |
+| [BODIK](https://data.bodik.jp/) 寝屋川市・四日市市・船橋市・目黒区・大分市・長崎市・鹿角市 | 各市区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [静岡県オープンデータカタログ](https://opendata.pref.shizuoka.jp/) 浜松市 | 浜松市 | 理容所・美容所・クリーニング所 | CC BY |
 
 - 使うときは、行の `publisher` と `source_url` を出典として表示し、加工したことを明記してください
 - 開設者の氏名・住所は収録しません
+- BODIK の一覧は、自治体ごとのパッケージから新規・廃止などの差分を除いた最新の全件一覧を読みます
 
 ## テーブル
 

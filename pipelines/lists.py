@@ -24,6 +24,7 @@ from urllib.parse import quote, urljoin
 import duckdb
 import openpyxl
 
+from pipelines import tables
 from pipelines.geocode import geocode
 from pipelines.source_file import write_source_files
 from shared.fetch import fetch, fetch_file
@@ -75,6 +76,8 @@ def to_date(value) -> date | None:
         return value.date()
     if isinstance(value, date):
         return value
+    if excel := tables.to_excel_date(value):
+        return excel
     text = str(value or "").translate(
         str.maketrans("０１２３４５６７８９．", "0123456789.")
     )
@@ -97,16 +100,6 @@ def to_date(value) -> date | None:
 def clean(value) -> str | None:
     text = re.sub(r"\s+", " ", str(value)).strip() if value is not None else ""
     return text or None
-
-
-def decode(data: bytes) -> str:
-    """配布元の文字コードはファイルごとに違う（UTF-16・UTF-8・Shift_JIS）"""
-    if data[:2] in (b"\xff\xfe", b"\xfe\xff") or data[1:2] == b"\x00":
-        return data.decode("utf-16")
-    try:
-        return data.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        return data.decode("cp932")
 
 
 def page_links(url: str, pattern: str) -> list[tuple[str, re.Match]]:
@@ -210,7 +203,7 @@ def yokohama() -> list[tuple[str, str, Reader]]:
             for info in archive.infolist():
                 if not info.filename.lower().endswith(".csv"):
                     continue
-                text = decode(archive.read(info))
+                text = tables.decode(archive.read(info))
                 for r in csv.DictReader(io.StringIO(text), delimiter="\t"):
                     if clean(r.get("業種")) not in TYPES:
                         continue
@@ -297,11 +290,282 @@ def gifu() -> list[tuple[str, str, Reader]]:
     return gifu_latest(latest, "岐阜県") + gifu_latest(["c212016-075"], "岐阜市")
 
 
+def place(address: str | None, prefecture: str, city: str | None = None) -> str | None:
+    """都道府県（と市区町村）の抜けた所在地に足す"""
+    if not address or address.startswith(prefecture):
+        return address
+    if city and not address.startswith(city):
+        address = city + address
+    return prefecture + address
+
+
+def phone_number(value, area_code: str | None) -> str | None:
+    """市外局番の無い番号（四日市市の「345-2783」）に足す。携帯の番号もそのまま残す"""
+    phone = clean(value)
+    if phone and area_code and len(re.sub(r"\D", "", phone)) <= 8:
+        return f"{area_code}-{phone}"
+    return phone
+
+
+def table_reader(
+    kind: str,
+    jurisdiction: str,
+    prefecture: str,
+    city: str | None = None,
+    area_code: str | None = None,
+    as_of: date | None = None,
+) -> Reader:
+    """見出しの名前で列を選ぶ一覧（pipelines/tables.py）。所在地の無い行と無店舗の取次店は除く"""
+
+    def reader(path: Path) -> Iterator[dict]:
+        for r in tables.records(path):
+            name = clean(r.get("name"))
+            address = clean(r.get("address"))
+            form = clean(r.get("business_form"))
+            if not name or not address or (form and "無店舗" in form):
+                continue
+            yield {
+                "facility_type": kind,
+                "business_form": form,
+                "name": name,
+                "address": place(address, prefecture, city),
+                "phone": phone_number(r.get("phone"), area_code),
+                "permit_number": clean(r.get("permit_number")),
+                "confirmed_date": to_date(r.get("confirmed_date")),
+                "jurisdiction": jurisdiction,
+                "as_of_date": as_of,
+            }
+
+    return reader
+
+
+KINDS = {"理容": "理容所", "美容": "美容所", "クリーニング": "クリーニング所"}
+
+
+def bodik(
+    jurisdiction: str,
+    prefecture: str,
+    packages: dict[str, str],
+    city: str | None = None,
+    area_code: str | None = None,
+) -> Callable[[], list[tuple[str, str, Reader]]]:
+    """BODIK に載る自治体の一覧。packages はパッケージ名→種類（理容・美容・クリーニング）"""
+
+    def files() -> list[tuple[str, str, Reader]]:
+        found = tables.bodik_packages(list(packages), USER_AGENT)
+        return [
+            (
+                url,
+                page,
+                table_reader(
+                    KINDS[kind],
+                    jurisdiction,
+                    prefecture,
+                    city,
+                    area_code,
+                    to_date(resource.get("name")),
+                ),
+            )
+            for (url, page, resource), kind in zip(
+                found, packages.values(), strict=True
+            )
+        ]
+
+    return files
+
+
+HAMAMATSU = {
+    "riyoujyo": ("理容", 11926),
+    "biyoujyo": ("美容", 12894),
+    "cleaning_ippan": ("クリーニング", 12945),
+    "cleaning_toritugi": ("クリーニング", 12944),
+}
+
+
+def hamamatsu() -> list[tuple[str, str, Reader]]:
+    """浜松市。静岡県オープンデータカタログに載る、決まった URL の CSV（毎月置き換わる）"""
+    return [
+        (
+            f"https://static.hamamatsu.odpf.net/opendata/v01/{name}/{name}.csv",
+            f"https://opendata.pref.shizuoka.jp/dataset/{package}.html",
+            table_reader(KINDS[kind], "浜松市", "静岡県"),
+        )
+        for name, (kind, package) in HAMAMATSU.items()
+    ]
+
+
 SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]] = {
     # id: (公開した自治体, ライセンス, 取得するファイルの一覧)
     "nagano": ("長野県", "CC-BY-4.0", nagano),
     "yokohama": ("横浜市", "CC-BY-4.0", yokohama),
     "gifu": ("岐阜県・岐阜市", "CC-BY-2.0", gifu),
+    "hamamatsu": ("浜松市", "CC-BY", hamamatsu),
+    "shizuoka_city": (
+        "静岡市",
+        "CC-BY",
+        bodik(
+            "静岡市",
+            "静岡県",
+            {
+                "221007_riyoujo-20160331": "理容",
+                "221007_biyoujo-20160331": "美容",
+                "221007_cleaning-20160331": "クリーニング",
+            },
+        ),
+    ),
+    "osaka": (
+        "大阪府",
+        "CC-BY-4.0",
+        bodik(
+            "大阪府",
+            "大阪府",
+            {"270008_riyou-ichiran": "理容", "270008_biyou-ichiran": "美容"},
+        ),
+    ),
+    "neyagawa": (
+        "寝屋川市",
+        "CC-BY-4.0",
+        bodik(
+            "寝屋川市",
+            "大阪府",
+            {
+                "272159_barber": "理容",
+                "272159_hair_dressing": "美容",
+                "272159_cleaning": "クリーニング",
+            },
+        ),
+    ),
+    "fukuoka_city": (
+        "福岡市",
+        "CC-BY",
+        bodik(
+            "福岡市",
+            "福岡県",
+            {
+                "401307_riyousyo_kensakakuninzumi": "理容",
+                "401307_biyousyo_kensakakuninzumi": "美容",
+                "401307_cleaning": "クリーニング",
+            },
+        ),
+    ),
+    "mie": (
+        "三重県",
+        "CC-BY-4.0",
+        bodik(
+            "三重県",
+            "三重県",
+            {"240001_barbar": "理容", "240001_hair_dressing": "美容"},
+        ),
+    ),
+    "yokkaichi": (
+        "四日市市",
+        "CC-BY-4.0",
+        bodik(
+            "四日市市",
+            "三重県",
+            {
+                "242021_00111": "理容",
+                "242021_00112": "美容",
+                "242021_00113": "クリーニング",
+            },
+            area_code="059",
+        ),
+    ),
+    "otsu": (
+        "大津市",
+        "CC-BY",
+        bodik(
+            "大津市",
+            "滋賀県",
+            {
+                "252018_p_9629_1464914587129": "理容",
+                "252018_p_6813_1464915761241": "美容",
+                "252018_p_9630_1464916253975": "クリーニング",
+            },
+        ),
+    ),
+    "funabashi": (
+        "船橋市",
+        "CC-BY-4.0",
+        bodik(
+            "船橋市",
+            "千葉県",
+            {
+                "122041_20260401_seikatsueisei-eigyoushisetsu_riyousyo": "理容",
+                "122041_20260401_seikatsueisei-eigyoushisetsu_biyousyo": "美容",
+                "122041_20260401_seikatsueisei-eigyoushisetsu_kuri-ninngu": "クリーニング",
+            },
+        ),
+    ),
+    "meguro": (
+        "目黒区",
+        "CC-BY-4.0",
+        bodik(
+            "目黒区",
+            "東京都",
+            {
+                "131105_barber": "理容",
+                "131105_hairdressingshop": "美容",
+                "131105_cleaning_shop": "クリーニング",
+            },
+            city="目黒区",
+            area_code="03",
+        ),
+    ),
+    "oita": (
+        "大分県",
+        "CC-BY-4.0",
+        bodik(
+            "大分県",
+            "大分県",
+            {
+                "440001_riyou_business": "理容",
+                "440001_biyou_business": "美容",
+                "440001_cleaning_business": "クリーニング",
+            },
+        ),
+    ),
+    "oita_city": (
+        "大分市",
+        "CC-BY-4.0",
+        bodik(
+            "大分市",
+            "大分県",
+            {
+                "442011_barber_shop": "理容",
+                "442011_beauty_salon": "美容",
+                "442011_cleaning": "クリーニング",
+            },
+        ),
+    ),
+    "nagasaki_city": (
+        "長崎市",
+        "CC-BY-4.0",
+        bodik(
+            "長崎市",
+            "長崎県",
+            {
+                "422011_riyosho_all": "理容",
+                "422011_biyosho_all": "美容",
+                "422011_cleners_all": "クリーニング",
+            },
+        ),
+    ),
+    "kazuno": (
+        "鹿角市",
+        "CC-BY-4.0",
+        bodik(
+            "鹿角市",
+            "秋田県",
+            {
+                "052094_13111": "理容",
+                "052094_13110": "美容",
+                "052094_13107": "クリーニング",
+                "052094_13051": "クリーニング",
+            },
+            city="鹿角市",
+        ),
+    ),
 }
 
 
