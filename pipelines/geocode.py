@@ -63,7 +63,7 @@ def batch(addresses: list[str], key: str) -> list[dict]:
 def geocode(addresses: list[str]) -> pa.Table:
     key = os.environ.get("QUERIA_API_KEY")
     if not key:
-        raise SystemExit("QUERIA_API_KEY が無い（geocoder の API キー）")
+        raise RuntimeError("QUERIA_API_KEY が無い（geocoder の API キー）")
     chunks = [addresses[i : i + BATCH] for i in range(0, len(addresses), BATCH)]
     with ThreadPoolExecutor(WORKERS) as pool:
         futures = []
