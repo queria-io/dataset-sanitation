@@ -10,6 +10,7 @@ import json
 import logging
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 from urllib.request import Request
 
 import pyarrow as pa
@@ -20,8 +21,9 @@ logger = logging.getLogger("pipelines")
 USER_AGENT = "dataset-sanitation (+https://github.com/queria-io/dataset-sanitation)"
 ENDPOINT = "https://geocoder.queria.io/v1/forward/batch"
 BATCH = 25
-# 無料のキーは 1 分に 300 回まで
+# 無料のキーは 1 分に 300 回まで。送り出しの間隔でこれを守り、応答待ちは並行させる
 INTERVAL = 60 / 280
+WORKERS = 8
 SCHEMA = pa.schema(
     [
         ("address", pa.string()),
@@ -62,10 +64,13 @@ def geocode(addresses: list[str]) -> pa.Table:
     key = os.environ.get("QUERIA_API_KEY")
     if not key:
         raise SystemExit("QUERIA_API_KEY が無い（geocoder の API キー）")
-    rows = []
-    for start in range(0, len(addresses), BATCH):
-        rows += batch(addresses[start : start + BATCH], key)
-        time.sleep(INTERVAL)
+    chunks = [addresses[i : i + BATCH] for i in range(0, len(addresses), BATCH)]
+    with ThreadPoolExecutor(WORKERS) as pool:
+        futures = []
+        for chunk in chunks:
+            futures.append(pool.submit(batch, chunk, key))
+            time.sleep(INTERVAL)
+        rows = [row for f in futures for row in f.result()]
     logger.info(
         "geocode: %d addresses, %d with coordinates",
         len(rows),

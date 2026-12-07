@@ -21,6 +21,8 @@ jobs:
     uses: queria-io/dataset-shared/.github/workflows/sync.yml@main
     with:
       dataset_name: sanitation
+      # 所在地 5 万件の geocode で既定の 90 分を超えた
+      timeout_minutes: 180
     secrets:
       DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
       QUERIA_API_KEY: ${{ secrets.QUERIA_API_KEY }}
