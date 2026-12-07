@@ -23,5 +23,5 @@ select
     f.source_row
 from {{ ref('stg_facility') }} as f
 left join {{ ref('stg_source_file') }} as s on s.sha256 = f.source_sha256
-left join {{ ref('raw_geocode') }} as g on g.address = f.address
+left join {{ ref('stg_geocode') }} as g on g.address = f.address
 order by f.source_id, f.source_url, f.source_row
