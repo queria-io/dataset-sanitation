@@ -61,7 +61,7 @@ def batch(addresses: list[str], key: str) -> list[dict]:
 def geocode(facility: Path, output: Path) -> None:
     key = os.environ.get("QUERIA_API_KEY")
     if not key:
-        raise SystemExit("QUERIA_API_KEY が無い（geocoder の API キー）")
+        raise RuntimeError("QUERIA_API_KEY が無い（geocoder の API キー）")
     addresses = [
         r[0]
         for r in duckdb.sql(
