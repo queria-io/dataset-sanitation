@@ -4,12 +4,14 @@ title: 理容所・美容所・クリーニング所の一覧
 description: |-
   都道府県・市が公開する理容所・美容所・クリーニング所の一覧を、1 つの形にそろえたデータセットです。保健所に開設の届出をし、使用の確認を受けた施設が載ります。施設名・所在地・電話番号・確認年月日を収録し、毎月取り直します。開設者の氏名は収録しません。
 
-  収録している配布元は長野県（長野市・松本市を除く）・岐阜県・岐阜市・横浜市です。配布元ごとの出典は各行の publisher・source_url・license_id 列にあります。
+  収録している配布元は、長野県（長野市・松本市を除く）・岐阜県・岐阜市・横浜市と、BODIK オープンデータカタログに一覧を載せている大阪府・三重県・大分県・静岡市・福岡市・寝屋川市・四日市市・大津市・船橋市・目黒区・大分市・長崎市・鹿角市、静岡県オープンデータカタログの浜松市です。配布元ごとの出典は各行の publisher・source_url・license_id 列にあります。
 
   出典：
   - 長野県 食品・生活衛生課オープンデータ（https://www.pref.nagano.lg.jp/shokusei/kenko/shokuhin/seikatsu/opendata.html、CC BY 4.0）を加工して作成
   - 岐阜県オープンデータカタログ 理容所・美容所届出施設一覧（岐阜県・岐阜市、https://gifu-opendata.pref.gifu.lg.jp/、CC BY）を加工して作成
   - 横浜市 環境衛生関係施設のデータ（https://www.city.yokohama.lg.jp/kurashi/sumai-kurashi/seikatsu/kaiteki/kankyodata.html、CC BY 4.0）を加工して作成
+  - BODIK オープンデータカタログ（https://data.bodik.jp/）に各自治体が載せた理容所・美容所・クリーニング所の一覧（CC BY 4.0 または CC BY、行ごとの license_id のとおり）を加工して作成
+  - 静岡県オープンデータカタログ 浜松市 理容所台帳・美容所台帳・クリーニング所台帳（https://opendata.pref.shizuoka.jp/、CC BY）を加工して作成
 topics:
   - 理容所
   - 美容所
@@ -23,6 +25,12 @@ language: ja
 licenses:
   - CC-BY-4.0
   - CC-BY-2.0
+  - id: CC-BY
+    title: クリエイティブ・コモンズ 表示（バージョンの指定なし）
+    url: https://opendefinition.org/licenses/cc-by/
+    attribution_required: true
+    commercial_use: true
+    share_alike: false
 
 sources:
   - id: nagano
@@ -34,6 +42,12 @@ sources:
   - id: yokohama
     title: 横浜市 環境衛生関係施設のデータ
     url: https://www.city.yokohama.lg.jp/kurashi/sumai-kurashi/seikatsu/kaiteki/kankyodata.html
+  - id: bodik
+    title: BODIK オープンデータカタログ
+    url: https://data.bodik.jp/
+  - id: hamamatsu
+    title: 静岡県オープンデータカタログ（浜松市）
+    url: https://opendata.pref.shizuoka.jp/
 
 contributors:
   - id: nagano
@@ -47,6 +61,62 @@ contributors:
   - id: yokohama
     title: 横浜市
     url: https://www.city.yokohama.lg.jp/
+    roles: [rightsHolder]
+  - id: osaka
+    title: 大阪府
+    url: https://www.pref.osaka.lg.jp/
+    roles: [rightsHolder]
+  - id: mie
+    title: 三重県
+    url: https://www.pref.mie.lg.jp/
+    roles: [rightsHolder]
+  - id: oita
+    title: 大分県
+    url: https://www.pref.oita.jp/
+    roles: [rightsHolder]
+  - id: shizuoka_city
+    title: 静岡市
+    url: https://www.city.shizuoka.lg.jp/
+    roles: [rightsHolder]
+  - id: hamamatsu
+    title: 浜松市
+    url: https://www.city.hamamatsu.shizuoka.jp/
+    roles: [rightsHolder]
+  - id: fukuoka_city
+    title: 福岡市
+    url: https://www.city.fukuoka.lg.jp/
+    roles: [rightsHolder]
+  - id: neyagawa
+    title: 寝屋川市
+    url: https://www.city.neyagawa.osaka.jp/
+    roles: [rightsHolder]
+  - id: yokkaichi
+    title: 四日市市
+    url: https://www.city.yokkaichi.lg.jp/
+    roles: [rightsHolder]
+  - id: otsu
+    title: 大津市
+    url: https://www.city.otsu.lg.jp/
+    roles: [rightsHolder]
+  - id: funabashi
+    title: 船橋市
+    url: https://www.city.funabashi.lg.jp/
+    roles: [rightsHolder]
+  - id: meguro
+    title: 目黒区
+    url: https://www.city.meguro.tokyo.jp/
+    roles: [rightsHolder]
+  - id: oita_city
+    title: 大分市
+    url: https://www.city.oita.oita.jp/
+    roles: [rightsHolder]
+  - id: nagasaki_city
+    title: 長崎市
+    url: https://www.city.nagasaki.lg.jp/
+    roles: [rightsHolder]
+  - id: kazuno
+    title: 鹿角市
+    url: https://www.city.kazuno.lg.jp/
     roles: [rightsHolder]
 
 spatial_coverage: [JP]
