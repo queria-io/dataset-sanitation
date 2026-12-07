@@ -1,0 +1,59 @@
+$schema: https://tabledoc.queria.io/schemas/table/v1.json
+title: 理容所・美容所・クリーニング所
+description: |-
+  都道府県・市が公開する理容所・美容所・クリーニング所の一覧です。1 行が配布元の一覧の 1 行です。
+
+  - 配布元ごとに、取得した時点で最新の全件一覧だけを読みます。as_of_date がその一覧の基準日です
+  - 開設者の氏名・住所は収録しません
+  - 同じ施設が配布元の一覧に 2 行載ることがあります。名称と所在地が同じでも 1 行にまとめません
+  - 所在地は配布元の書き方のままで、頭に都道府県名を足しただけです。合併前の町村名のままの行もあります
+primary_key: [source_url, source_row]
+sources: [nagano, gifu, yokohama]
+columns:
+  - name: source_id
+    title: 配布元の ID
+    description: nagano（長野県）・gifu（岐阜県・岐阜市）・yokohama（横浜市）
+    dimension: categorical
+  - name: publisher
+    title: 公開した自治体
+    dimension: categorical
+  - name: facility_type
+    title: 施設の種類
+    description: 理容所・美容所・クリーニング所
+    dimension: categorical
+  - name: business_form
+    title: 業態
+    description: クリーニング所の一般・取次所などの区分。配布元が書いているときだけ入る
+    dimension: categorical
+  - name: name
+    title: 施設名
+  - name: address
+    title: 所在地
+  - name: phone
+    title: 電話番号
+    description: 配布元が書いているときだけ入る。横浜市の市外局番の無い番号には 045 を足した
+  - name: permit_number
+    title: 確認番号・許可番号
+  - name: confirmed_date
+    title: 確認年月日
+    description: 保健所が施設の使用を確認した日（開設の日の目安）
+  - name: jurisdiction
+    title: 管轄
+    description: 管轄の保健所か自治体
+  - name: as_of_date
+    title: 一覧の基準日
+  - name: license_id
+    title: ライセンス
+    description: 配布元のライセンス
+    dimension: categorical
+  - name: source_url
+    title: 出典の URL
+    description: 取得したファイルの URL
+  - name: source_page_url
+    title: 掲載ページの URL
+  - name: source_sha256
+    title: 出典ファイルの SHA-256
+    description: source_file の sha256
+  - name: source_row
+    title: 出典ファイルの行番号
+    description: 取得したファイルの中で何行目の施設か（見出しを除いて 1 から）

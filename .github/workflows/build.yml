@@ -1,0 +1,23 @@
+name: Build
+
+# 公開せずに取得と dbt build だけを回す。全件データの形が変わったときに Sync より先に気づくため
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      # 共通のスクリプト (dataset-shared) を main で取得する
+      - run: git clone --depth=1 https://github.com/queria-io/dataset-shared.git shared
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync
+      - run: uv run python -c "import main; main.download_lists()"
+      - run: uv run dbt build --profiles-dir ci

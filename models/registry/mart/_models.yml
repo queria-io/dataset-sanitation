@@ -1,0 +1,28 @@
+version: 2
+
+models:
+  - name: facility
+    columns:
+      - name: source_id
+        data_tests: [not_null]
+      - name: facility_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [理容所, 美容所, クリーニング所]
+      - name: name
+        data_tests: [not_null]
+      - name: address
+        data_tests: [not_null]
+      - name: source_sha256
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('source_file')
+                field: sha256
+  - name: source_file
+    columns:
+      - name: sha256
+        data_tests: [unique, not_null]

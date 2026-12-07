@@ -1,0 +1,38 @@
+# 理容所・美容所・クリーニング所の一覧
+
+都道府県・市が公開する理容所・美容所・クリーニング所の一覧を、SQL で検索できる 1 つのテーブルにそろえたデータセットです。施設名・所在地・電話番号・確認年月日を収録し、毎月取り直します。
+
+## 出典と利用条件
+
+| 配布元 | 範囲 | 種類 | ライセンス |
+| --- | --- | --- | --- |
+| [長野県 食品・生活衛生課オープンデータ](https://www.pref.nagano.lg.jp/shokusei/kenko/shokuhin/seikatsu/opendata.html) | 長野県（長野市・松本市を除く） | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [岐阜県オープンデータカタログ](https://gifu-opendata.pref.gifu.lg.jp/) | 岐阜県・岐阜市 | 理容所・美容所 | CC BY |
+| [横浜市 環境衛生関係施設のデータ](https://www.city.yokohama.lg.jp/kurashi/sumai-kurashi/seikatsu/kaiteki/kankyodata.html) | 横浜市 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+
+- 使うときは、行の `publisher` と `source_url` を出典として表示し、加工したことを明記してください
+- 開設者の氏名・住所は収録しません
+
+## テーブル
+
+| テーブル | 内容 |
+| --- | --- |
+| `registry.facility` | 1 行が配布元の一覧の 1 行 |
+| `registry.source_file` | 取得したファイルの一覧 |
+
+## 使い方
+
+市町村ごとの美容所の数:
+
+```sql
+SELECT regexp_extract(address, '^(.+?[都道府県])(.+?[市区町村])', 2) AS city, count(*) AS salons
+FROM sanitation.registry.facility
+WHERE facility_type = '美容所'
+GROUP BY city
+ORDER BY salons DESC;
+```
+
+## 収録範囲の注意
+
+- 配布元ごとに、取得した時点で最新の全件一覧を読みます。一覧の更新は配布元によって毎月から年 1 回までまちまちです（`as_of_date`）
+- 一覧に載るのは届出をして使用の確認を受けた施設です。廃止の届出が出ていない閉店した施設が残ることがあります

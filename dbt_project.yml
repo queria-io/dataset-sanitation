@@ -1,0 +1,22 @@
+name: "sanitation"
+version: "1.0.0"
+
+profile: "sanitation"
+
+model-paths: ["models"]
+macro-paths: ["shared/macros"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  sanitation:
+    +database: sanitation
+    +materialized: table
+    # raw は取得したまま、stg は型付けと列名の付け替え。どちらも mart の SQL に展開し、テーブルは作らない
+    registry:
+      raw:
+        +materialized: ephemeral
+      stg:
+        +materialized: ephemeral
