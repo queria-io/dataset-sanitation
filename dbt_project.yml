@@ -14,9 +14,13 @@ models:
   sanitation:
     +database: sanitation
     +materialized: table
-    # raw は取得したまま、stg は型付けと列名の付け替え。どちらも mart の SQL に展開し、テーブルは作らない
+    # raw は取得したまま、stg は型付けと列名の付け替え。raw は mart の SQL に展開し、テーブルは作らない。
+    # stg は intermediate の Python モデル（int_geocode）が読むので表にする（Python モデルは ephemeral を読めない）
     registry:
       raw:
         +materialized: ephemeral
       stg:
-        +materialized: ephemeral
+        +materialized: table
+      # 所在地から求めた座標など、配布元の値ではない加工の途中の表
+      intermediate:
+        +materialized: table
