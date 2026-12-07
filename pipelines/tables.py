@@ -8,10 +8,12 @@ import csv
 import io
 import json
 import re
+import time
 from collections.abc import Iterator
 from datetime import date, timedelta
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
+from zipfile import Path as ZipPath
 
 import openpyxl
 from shared.fetch import fetch
@@ -20,6 +22,8 @@ from shared.fetch import fetch
 HEADERS = {
     "name": (
         "施設名称",
+        "施設名称１",
+        "営業所名称",
         "施設_名称",
         "屋号",
         "施設屋号",
@@ -31,20 +35,24 @@ HEADERS = {
         "取次所の名称",
         "クリーニングの所名称",
     ),
+    "name_detail": ("施設名称２（営業所名）",),
     "address": (
         "施設所在地",
-        "営業所所在地1",
         "施設_所在地",
         "施設住所",
         "所在地_連結表記",
         "所在地",
+        "営業所所在地",
+        "営業所所在地1",
     ),
     "phone": (
         "施設電話番号",
-        "営業所電話番号",
         "施設_電話番号",
         "電話番号",
         "ＴＥＬ１",
+        "施設TEL",
+        "施設ＴＥＬ",
+        "営業所電話番号",
     ),
     "confirmed_date": (
         "確認年月日",
@@ -54,16 +62,29 @@ HEADERS = {
         "確認通知年月日",
         "許可日",
         "検査確認年月日",
+        "許可（確認）年月日",
+        "許可（登録）日",
     ),
     "permit_number": (
         "確認番号",
         "指令番号",
         "許可番号",
         "確認通知番号",
+        "確認通知書番号",
         "確認済証番号",
+        "確認証番号",
         "最新の確認記号及び番号",
+        "許可（登録）番号",
     ),
-    "business_form": ("クリーニング所形態", "種別", "区分", "業態等", "施設（種別）等"),
+    "business_form": (
+        "クリーニング所形態",
+        "種別",
+        "区分",
+        "業態等",
+        "施設（種別）等",
+        "詳細業種",
+    ),
+    "industry": ("業種",),
 }
 EXCEL_EPOCH = date(1899, 12, 30)
 NOT_FULL = re.compile(r"(新規|廃止|廃業|承継|変更)(施設|届出|開設|許可|一覧|（|】)")
@@ -83,7 +104,7 @@ def decode(data: bytes) -> str:
         return data.decode("cp932")
 
 
-def csv_rows(path: Path) -> Iterator[list]:
+def csv_rows(path: Path | ZipPath) -> Iterator[list]:
     """区切りはタブかカンマ。1 行全体を引用符でくくったタブ区切り（目黒区）は中を読み直す"""
     text = decode(path.read_bytes())
     first = text.split("\n", 1)[0]
@@ -100,9 +121,13 @@ def excel_rows(path: Path) -> Iterator[list]:
         yield from (list(r) for r in sheet.iter_rows(values_only=True))
 
 
-def records(path: Path) -> Iterator[dict]:
+def records(path: Path | ZipPath) -> Iterator[dict]:
     """見出しの名前を出力の列名に置き換えた dict を返す。見出しの無いシート・ファイルは何も返さない"""
-    rows = excel_rows(path) if path.suffix in (".xlsx", ".xlsm") else csv_rows(path)
+    rows = (
+        excel_rows(path)
+        if isinstance(path, Path) and path.suffix in (".xlsx", ".xlsm")
+        else csv_rows(path)
+    )
     columns = None
     for row in rows:
         names = [key(c) for c in row]
@@ -149,15 +174,23 @@ def latest_full(resources: list[dict]) -> dict | None:
     )
 
 
+def pace_bodik(url: str) -> None:
+    """同じカタログへ短時間にリクエストを集中させない"""
+    if urlsplit(url).hostname == "data.bodik.jp":
+        time.sleep(2)
+
+
+def bodik_resources(package: str, user_agent: str) -> list[dict]:
+    url = f"{BODIK_API}/action/package_show?id={quote(package)}"
+    pace_bodik(url)
+    return json.loads(fetch(url, user_agent=user_agent))["result"]["resources"]
+
+
 def bodik_packages(packages: list[str], user_agent: str) -> list[tuple[str, str, dict]]:
     """BODIK の CKAN から、パッケージごとに最新の全件一覧を (ファイルの URL, 掲載ページ, リソース)"""
     found = []
     for package in packages:
-        body = fetch(
-            f"{BODIK_API}/action/package_show?id={quote(package)}",
-            user_agent=user_agent,
-        )
-        resource = latest_full(json.loads(body)["result"]["resources"])
+        resource = latest_full(bodik_resources(package, user_agent))
         if resource is None:
             raise SystemExit(f"{package}: 全件一覧のリソースが無い")
         found.append(

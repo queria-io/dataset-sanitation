@@ -8,6 +8,7 @@
 - data/source_file.parquet（取得したファイルの記録）
 """
 
+import calendar
 import csv
 import io
 import json
@@ -306,24 +307,41 @@ def phone_number(value, area_code: str | None) -> str | None:
 
 
 def table_reader(
-    kind: str,
+    kind: str | None,
     jurisdiction: str,
     prefecture: str,
     city: str | None = None,
     area_code: str | None = None,
     as_of: date | None = None,
 ) -> Reader:
-    """見出しの名前で列を選ぶ一覧（pipelines/tables.py）。所在地の無い行と無店舗の取次店は除く"""
+    """指定した業種を読む。kind が None の場合は行の業種から判定する"""
 
-    def reader(path: Path) -> Iterator[dict]:
+    def reader(path: Path | zipfile.Path) -> Iterator[dict]:
         for r in tables.records(path):
             name = clean(r.get("name"))
             address = clean(r.get("address"))
             form = clean(r.get("business_form"))
-            if not name or not address or (form and "無店舗" in form):
+            facility_type = kind
+            if facility_type is None:
+                industry = clean(r.get("industry")) or ""
+                if industry.startswith("クリーニング業"):
+                    facility_type = "クリーニング所"
+                    form = industry
+                elif industry in TYPES:
+                    facility_type = industry
+            if (
+                not name
+                or not address
+                or address == "移動"
+                or not facility_type
+                or (form and "無店舗" in form)
+            ):
                 continue
+            detail = clean(r.get("name_detail"))
+            if detail and detail != name:
+                name = f"{name} {detail}"
             yield {
-                "facility_type": kind,
+                "facility_type": facility_type,
                 "business_form": form,
                 "name": name,
                 "address": place(address, prefecture, city),
@@ -361,7 +379,11 @@ def bodik(
                     prefecture,
                     city,
                     area_code,
-                    to_date(resource.get("name")),
+                    to_date(
+                        re.sub(
+                            r"\d{4}\((令和\d+)\)年", r"\1年", resource.get("name") or ""
+                        )
+                    ),
                 ),
             )
             for (url, page, resource), kind in zip(
@@ -370,6 +392,119 @@ def bodik(
         ]
 
     return files
+
+
+def require_facilities(reader: Reader, label: str) -> Reader:
+    """業種ごとの全件一覧が空なら収録を止める"""
+
+    def read(path: Path) -> Iterator[dict]:
+        rows = reader(path)
+        first = next(rows, None)
+        if first is None:
+            raise SystemExit(f"{label}: 一覧に施設が見つからない")
+        yield first
+        yield from rows
+
+    return read
+
+
+def bodik_grouped(
+    jurisdiction: str,
+    prefecture: str,
+    package: str,
+    resource_types: dict[str, str],
+) -> Callable[[], list[tuple[str, str, Reader]]]:
+    """複数の業種が載るパッケージから、見出しで指定した全件一覧を取得する"""
+    page = f"https://data.bodik.jp/dataset/{package}"
+
+    def files() -> list[tuple[str, str, Reader]]:
+        resources = tables.bodik_resources(package, USER_AGENT)
+        found = []
+        for name, kind in resource_types.items():
+            resource = tables.latest_full(
+                [r for r in resources if (r.get("name") or "").strip() == name]
+            )
+            if resource is None:
+                raise SystemExit(f"{package}: {name} が見つからない")
+            description = resource.get("description") or ""
+            month_end = re.search(r"((?:令和\d{1,2}|\d{4})年\d{1,2}月)末", description)
+            as_of = to_date(description)
+            if month_end:
+                first = to_date(month_end[1] + "1日")
+                if first:
+                    as_of = first.replace(
+                        day=calendar.monthrange(first.year, first.month)[1]
+                    )
+            reader = table_reader(
+                KINDS[kind], jurisdiction, prefecture, city=jurisdiction, as_of=as_of
+            )
+            found.append(
+                (
+                    resource["url"],
+                    page,
+                    require_facilities(reader, f"{package}: {name}"),
+                )
+            )
+        return found
+
+    return files
+
+
+def toyonaka() -> list[tuple[str, str, Reader]]:
+    package = "272035_sanitation_business"
+    resources = tables.bodik_resources(package, USER_AGENT)
+    resource = tables.latest_full(
+        [r for r in resources if (r.get("name") or "").strip() == "全施設一覧（csv）"]
+    )
+    if resource is None:
+        raise SystemExit(f"{package}: 全施設一覧（csv）が見つからない")
+    as_of = to_date(resource.get("description"))
+    return [
+        (
+            resource["url"],
+            f"https://data.bodik.jp/dataset/{package}",
+            table_reader(None, "豊中市", "大阪府", as_of=as_of),
+        )
+    ]
+
+
+def maebashi() -> list[tuple[str, str, Reader]]:
+    package = "102016_eiseikensa02"
+    archives = []
+    for resource in tables.bodik_resources(package, USER_AGENT):
+        if (resource.get("format") or "").lower() != "zip":
+            continue
+        name = (resource.get("name") or "").strip()
+        if not name.startswith("生活衛生営業施設一覧"):
+            continue
+        if as_of := to_date(resource.get("description")):
+            archives.append((as_of, resource["url"]))
+    if not archives:
+        raise SystemExit(f"{package}: 基準日付きの全件一覧が見つからない")
+    as_of, url = max(archives)
+
+    def reader(path: Path) -> Iterator[dict]:
+        with zipfile.ZipFile(path, metadata_encoding="cp932") as archive:
+            for kind in KINDS.values():
+                members = [
+                    name
+                    for name in archive.namelist()
+                    if Path(name).suffix.lower() == ".csv"
+                    and re.match(rf"^\d*{kind}施設一覧", Path(name).name)
+                ]
+                if len(members) != 1:
+                    raise SystemExit(f"{package}: {kind}の一覧が一つに定まらない")
+                load = table_reader(
+                    kind, "前橋市", "群馬県", city="前橋市", as_of=as_of
+                )
+                rows = iter(load(zipfile.Path(archive, members[0])))
+                first = next(rows, None)
+                if first is None:
+                    raise SystemExit(f"{package}: {kind}の一覧に施設が見つからない")
+                yield first
+                yield from rows
+
+    return [(url, f"https://data.bodik.jp/dataset/{package}", reader)]
 
 
 HAMAMATSU = {
@@ -563,6 +698,50 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
             },
         ),
     ),
+    "kitakyushu": (
+        "北九州市",
+        "CC-BY",
+        bodik(
+            "北九州市",
+            "福岡県",
+            {
+                "401005_riyosyoichian": "理容",
+                "401005_biyosyoichiran": "美容",
+            },
+            city="北九州市",
+        ),
+    ),
+    "toyonaka": ("豊中市", "CC-BY-4.0", toyonaka),
+    "maebashi": ("前橋市", "CC-BY-2.1-JP", maebashi),
+    "toyota": (
+        "豊田市",
+        "CC-BY-4.0",
+        bodik_grouped(
+            "豊田市",
+            "愛知県",
+            "232114_environmental_health_service_facility",
+            {
+                "理容所施設一覧.xlsx": "理容",
+                "美容所施設一覧.xlsx": "美容",
+                "クリーニング所施設一覧.xlsx": "クリーニング",
+            },
+        ),
+    ),
+    "yokosuka": (
+        "横須賀市",
+        "CC-BY-4.0",
+        bodik_grouped(
+            "横須賀市",
+            "神奈川県",
+            "142018_00_19_environmental_sanitation_facilities",
+            {
+                "理容所一覧": "理容",
+                "美容所一覧": "美容",
+                "クリーニング所（一般店）一覧": "クリーニング",
+                "クリーニング所（取次店）一覧": "クリーニング",
+            },
+        ),
+    ),
     "kazuno": (
         "鹿角市",
         "CC-BY-4.0",
@@ -592,6 +771,7 @@ def download_lists() -> None:
             count = 0
             for i, (url, page, reader) in enumerate(listed):
                 path = Path(tmp) / f"{source_id}_{i}{Path(url).suffix}"
+                tables.pace_bodik(url)
                 source = fetch_file(url, path, user_agent=USER_AGENT, timeout=120)
                 sources.append(
                     {
