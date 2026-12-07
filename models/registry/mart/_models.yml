@@ -22,21 +22,6 @@ models:
               arguments:
                 to: ref('source_file')
                 field: sha256
-  - name: food_facility
-    columns:
-      - name: source_id
-        data_tests: [not_null]
-      - name: name
-        data_tests: [not_null]
-      - name: address
-        data_tests: [not_null]
-      - name: source_sha256
-        data_tests:
-          - not_null
-          - relationships:
-              arguments:
-                to: ref('source_file')
-                field: sha256
   - name: source_file
     columns:
       - name: sha256
