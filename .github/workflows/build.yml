@@ -20,4 +20,6 @@ jobs:
       - uses: astral-sh/setup-uv@v7
       - run: uv sync
       - run: uv run python -c "import main; main.download_lists()"
+        env:
+          QUERIA_API_KEY: ${{ secrets.QUERIA_API_KEY }}
       - run: uv run dbt build --profiles-dir ci
