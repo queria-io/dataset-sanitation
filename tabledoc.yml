@@ -1,0 +1,56 @@
+$schema: https://tabledoc.queria.io/schemas/dataset/v1.json
+name: sanitation
+title: 理容所・美容所・クリーニング所の一覧
+description: |-
+  都道府県・市が公開する理容所・美容所・クリーニング所の一覧を、1 つの形にそろえたデータセットです。保健所に開設の届出をし、使用の確認を受けた施設が載ります。施設名・所在地・電話番号・確認年月日を収録し、毎月取り直します。開設者の氏名は収録しません。
+
+  収録している配布元は長野県（長野市・松本市を除く）・岐阜県・岐阜市・横浜市です。配布元ごとの出典は各行の publisher・source_url・license_id 列にあります。
+
+  出典：
+  - 長野県 食品・生活衛生課オープンデータ（https://www.pref.nagano.lg.jp/shokusei/kenko/shokuhin/seikatsu/opendata.html、CC BY 4.0）を加工して作成
+  - 岐阜県オープンデータカタログ 理容所・美容所届出施設一覧（岐阜県・岐阜市、https://gifu-opendata.pref.gifu.lg.jp/、CC BY）を加工して作成
+  - 横浜市 環境衛生関係施設のデータ（https://www.city.yokohama.lg.jp/kurashi/sumai-kurashi/seikatsu/kaiteki/kankyodata.html、CC BY 4.0）を加工して作成
+topics:
+  - 理容所
+  - 美容所
+  - 理容室
+  - 美容室
+  - クリーニング所
+  - 生活衛生
+  - 保健所
+  - 店舗
+language: ja
+licenses:
+  - CC-BY-4.0
+  - CC-BY-2.0
+
+sources:
+  - id: nagano
+    title: 長野県 食品・生活衛生課オープンデータ
+    url: https://www.pref.nagano.lg.jp/shokusei/kenko/shokuhin/seikatsu/opendata.html
+  - id: gifu
+    title: 岐阜県オープンデータカタログ 理容所・美容所届出施設一覧
+    url: https://gifu-opendata.pref.gifu.lg.jp/
+  - id: yokohama
+    title: 横浜市 環境衛生関係施設のデータ
+    url: https://www.city.yokohama.lg.jp/kurashi/sumai-kurashi/seikatsu/kaiteki/kankyodata.html
+
+contributors:
+  - id: nagano
+    title: 長野県
+    url: https://www.pref.nagano.lg.jp/
+    roles: [rightsHolder]
+  - id: gifu
+    title: 岐阜県・岐阜市
+    url: https://www.pref.gifu.lg.jp/
+    roles: [rightsHolder]
+  - id: yokohama
+    title: 横浜市
+    url: https://www.city.yokohama.lg.jp/
+    roles: [rightsHolder]
+
+spatial_coverage: [JP]
+update_frequency: monthly
+schemas:
+  - name: registry
+    title: 理容所・美容所・クリーニング所

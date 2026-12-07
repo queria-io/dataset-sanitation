@@ -1,0 +1,354 @@
+"""都道府県・市が公開する理容所・美容所・クリーニング所の一覧を取得し、1 つの形にそろえる。
+
+配布元ごとに掲載ページから最新の全件一覧のリンクを読み取り、ファイルを取得して行を取り出す。
+開設者の氏名（個人名）は取り込まない。
+
+出力:
+- data/facility.parquet（1 行が 1 施設。列は COLUMNS）
+- data/source_file.parquet（取得したファイルの記録）
+"""
+
+import csv
+import io
+import json
+import logging
+import re
+import tempfile
+import zipfile
+from collections.abc import Callable, Iterator
+from datetime import date, datetime
+from pathlib import Path
+from urllib.parse import quote, urljoin
+
+import duckdb
+import openpyxl
+
+from pipelines.source_file import write_source_files
+from shared.fetch import fetch, fetch_file
+
+logger = logging.getLogger("pipelines")
+
+USER_AGENT = "dataset-sanitation (+https://github.com/queria-io/dataset-sanitation)"
+OUTPUT = Path("data")
+
+COLUMNS = {
+    "source_id": "VARCHAR",
+    "publisher": "VARCHAR",
+    "facility_type": "VARCHAR",
+    "business_form": "VARCHAR",
+    "name": "VARCHAR",
+    "address": "VARCHAR",
+    "phone": "VARCHAR",
+    "permit_number": "VARCHAR",
+    "confirmed_date": "DATE",
+    "jurisdiction": "VARCHAR",
+    "as_of_date": "DATE",
+    "license_id": "VARCHAR",
+    "source_url": "VARCHAR",
+    "source_sha256": "VARCHAR",
+    "source_row": "INTEGER",
+}
+
+TYPES = {"理容所", "美容所", "クリーニング所"}
+ERA = {
+    "M": 1867,
+    "T": 1911,
+    "S": 1925,
+    "H": 1988,
+    "R": 2018,
+    "明治": 1867,
+    "大正": 1911,
+    "昭和": 1925,
+    "平成": 1988,
+    "令和": 2018,
+}
+WAREKI = re.compile(
+    r"(明治|大正|昭和|平成|令和|[MTSHR])\s*(\d+|元)\s*[.年]\s*(\d+)\s*[.月]\s*(\d+)"
+)
+
+
+def to_date(value) -> date | None:
+    """和暦（R08.09.30・S39.12.4・昭和37年11月1日）・西暦の文字列・Excel の日付を日付にする。読めなければ None"""
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    text = str(value or "").translate(
+        str.maketrans("０１２３４５６７８９．", "0123456789.")
+    )
+    if m := WAREKI.search(text):
+        era, year, month, day = m.groups()
+        try:
+            return date(
+                ERA[era] + (1 if year == "元" else int(year)), int(month), int(day)
+            )
+        except ValueError:
+            return None
+    if m := re.fullmatch(r"(\d{4})[-/年]?(\d{1,2})[-/月]?(\d{1,2})日?", text.strip()):
+        try:
+            return date(*map(int, m.groups()))
+        except ValueError:
+            return None
+    return None
+
+
+def clean(value) -> str | None:
+    text = re.sub(r"\s+", " ", str(value)).strip() if value is not None else ""
+    return text or None
+
+
+def decode(data: bytes) -> str:
+    """配布元の文字コードはファイルごとに違う（UTF-16・UTF-8・Shift_JIS）"""
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff") or data[1:2] == b"\x00":
+        return data.decode("utf-16")
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return data.decode("cp932")
+
+
+def page_links(url: str, pattern: str) -> list[tuple[str, re.Match]]:
+    """掲載ページのリンクのうち pattern に合うものを (絶対 URL, マッチ) で返す"""
+    page = fetch(url, user_agent=USER_AGENT).decode("utf-8", errors="replace")
+    found = {}
+    for href in re.findall(r'href="([^"]+)"', page):
+        if m := re.search(pattern, href):
+            found.setdefault(urljoin(url, href), m)
+    return list(found.items())
+
+
+def ckan_resources(api: str, package: str) -> list[dict]:
+    body = fetch(f"{api}/action/package_show?id={package}", user_agent=USER_AGENT)
+    return json.loads(body)["result"]["resources"]
+
+
+def ckan_search(api: str, query: str) -> list[dict]:
+    body = fetch(
+        f"{api}/action/package_search?q={quote(query)}&rows=100", user_agent=USER_AGENT
+    )
+    return json.loads(body)["result"]["results"]
+
+
+def excel_rows(path: Path) -> Iterator[dict]:
+    """見出しの行（「番号」で始まる行）より下を、見出しの名前の dict で返す。シートごとに見出しを探す"""
+    workbook = openpyxl.load_workbook(path, read_only=True, data_only=True)
+    for sheet in workbook.worksheets:
+        header = None
+        for row in sheet.iter_rows(values_only=True):
+            if header is None:
+                if row and clean(row[0]) in ("番号", "No", "No.", "№"):
+                    header = [clean(c) or "" for c in row]
+                continue
+            if any(c is not None for c in row):
+                yield dict(zip(header, row, strict=False))
+
+
+def pick(row: dict, *suffixes: str):
+    """見出しが suffixes のどれかで終わる列の値（「美容所名称」「理容所名称」を同じに読む）"""
+    for key, value in row.items():
+        if key and any(key.endswith(s) for s in suffixes):
+            return value
+    return None
+
+
+# ---- 配布元ごとの読み方。どれも (ファイルの URL, 掲載ページ, 行の取り出し) の列を返す ----
+
+Reader = Callable[[Path], Iterator[dict]]
+
+NAGANO_PAGE = (
+    "https://www.pref.nagano.lg.jp/shokusei/kenko/shokuhin/seikatsu/opendata.html"
+)
+NAGANO_KINDS = {"barber": "理容所", "beauty": "美容所", "cleaning": "クリーニング所"}
+
+
+def nagano() -> list[tuple[str, str, Reader]]:
+    """長野県（長野市・松本市を除く）。毎月の CSV（UTF-8）。列の並びは種類ごとに少し違うので位置で読む"""
+    links = page_links(NAGANO_PAGE, r"/(\d{8})(barber|beauty|cleaning)\.csv$")
+    latest = max(m.group(1) for _, m in links)
+
+    def reader(path: Path) -> Iterator[dict]:
+        rows = list(csv.reader(io.StringIO(path.read_bytes().decode("utf-8-sig"))))
+        header = rows[0]
+        last = len(header) - 1  # 管轄名称
+        for r in rows[1:]:
+            if len(r) < len(header) or r[2] not in TYPES:
+                continue
+            address = " ".join(x for x in r[5 : last - 1] if x.strip())
+            city = r[4]
+            # 所在地に郡名の無い行がある（「宮田村…」）。区市町村の列から郡名を足す
+            if (
+                "郡" in city
+                and not address.startswith(city)
+                and address.startswith(city.split("郡", 1)[1])
+            ):
+                address = city.split("郡", 1)[0] + "郡" + address
+            yield {
+                "facility_type": r[2],
+                "name": r[3],
+                "address": f"長野県{address}",
+                "confirmed_date": to_date(r[last - 1]),
+                "jurisdiction": r[last],
+                "as_of_date": to_date(r[1]),
+            }
+
+    return [(url, NAGANO_PAGE, reader) for url, m in links if m.group(1) == latest]
+
+
+YOKOHAMA_PAGE = "https://www.city.yokohama.lg.jp/kurashi/sumai-kurashi/seikatsu/kaiteki/kankyodata.html"
+
+
+def yokohama() -> list[tuple[str, str, Reader]]:
+    """横浜市。種類ごとの zip に区ごとの TSV（UTF-16）。電話番号は市外局番の無い 7 桁"""
+    links = page_links(YOKOHAMA_PAGE, r"/(\d{8})(riyou|biyou|cleaning)\.zip$")
+    latest = max(m.group(1) for _, m in links)
+    as_of = to_date(latest)
+
+    def reader(path: Path) -> Iterator[dict]:
+        with zipfile.ZipFile(path) as archive:
+            for info in archive.infolist():
+                if not info.filename.lower().endswith(".csv"):
+                    continue
+                text = decode(archive.read(info))
+                for r in csv.DictReader(io.StringIO(text), delimiter="\t"):
+                    if clean(r.get("業種")) not in TYPES:
+                        continue
+                    phone = re.sub(r"\D", "", r.get("施設電話番号") or "")
+                    yield {
+                        "facility_type": clean(r["業種"]),
+                        "business_form": clean(r.get("詳細業種"))
+                        if r.get("詳細業種") != r.get("業種")
+                        else None,
+                        "name": clean(
+                            " ".join(
+                                x for x in (r.get("施設名称"), r.get("施設名称２")) if x
+                            )
+                        ),
+                        "address": f"神奈川県{clean(r.get('施設所在地'))}",
+                        "phone": f"045{phone}" if len(phone) == 7 else phone or None,
+                        "permit_number": clean(r.get("許可番号")),
+                        "confirmed_date": to_date(r.get("許可等年月日")),
+                        "jurisdiction": "横浜市",
+                        "as_of_date": as_of,
+                    }
+
+    return [(url, YOKOHAMA_PAGE, reader) for url, m in links if m.group(1) == latest]
+
+
+GIFU_API = "https://gifu-opendata.pref.gifu.lg.jp/api/3"
+GIFU_FULL = re.compile(
+    r"^(理容所|美容所)(?:全)?届出施設一覧表（(令和\d+年\d+月\d+日)現在）$"
+)
+
+
+def gifu_reader(prefix: str, jurisdiction: str, as_of: date | None) -> Reader:
+    def reader(path: Path) -> Iterator[dict]:
+        for r in excel_rows(path):
+            name = clean(pick(r, "所名称"))
+            if not name:
+                continue
+            address = clean(pick(r, "所所在地"))
+            yield {
+                "facility_type": prefix,
+                "name": name,
+                "address": address
+                if address and address.startswith("岐阜県")
+                else f"岐阜県{address or ''}",
+                "phone": clean(pick(r, "電話番号")),
+                "confirmed_date": to_date(pick(r, "確認年月日")),
+                "jurisdiction": jurisdiction,
+                "as_of_date": as_of,
+            }
+
+    return reader
+
+
+def gifu_latest(
+    packages: list[str], jurisdiction: str
+) -> list[tuple[str, str, Reader]]:
+    """CKAN のパッケージのうち、種類ごとに最新の全件一覧（新規届出の一覧は除く）"""
+    best: dict[str, tuple[date, str, str]] = {}
+    for package in packages:
+        for resource in ckan_resources(GIFU_API, package):
+            if not (m := GIFU_FULL.match(resource["name"].strip())):
+                continue
+            as_of = to_date(m.group(2))
+            if as_of and (m.group(1) not in best or as_of > best[m.group(1)][0]):
+                best[m.group(1)] = (
+                    as_of,
+                    resource["url"],
+                    f"https://gifu-opendata.pref.gifu.lg.jp/dataset/{package}",
+                )
+    return [
+        (url, page, gifu_reader(kind, jurisdiction, as_of))
+        for kind, (as_of, url, page) in best.items()
+    ]
+
+
+def gifu() -> list[tuple[str, str, Reader]]:
+    """岐阜県（岐阜市を除く）は年ごとのパッケージ「理容所・美容所届出施設一覧（YYYY）」、岐阜市は 1 つのパッケージ"""
+    packages = [
+        p["name"]
+        for p in ckan_search(GIFU_API, "理容所・美容所届出施設一覧")
+        if re.fullmatch(r"理容所・美容所届出施設一覧（\d{4}[）)]", p["title"].strip())
+    ]
+    latest = sorted(packages)[-2:]  # 年の初めは新しい年のパッケージに全件一覧がまだ無い
+    return gifu_latest(latest, "岐阜県") + gifu_latest(["c212016-075"], "岐阜市")
+
+
+SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]] = {
+    # id: (公開した自治体, ライセンス, 取得するファイルの一覧)
+    "nagano": ("長野県", "CC-BY-4.0", nagano),
+    "yokohama": ("横浜市", "CC-BY-4.0", yokohama),
+    "gifu": ("岐阜県・岐阜市", "CC-BY-2.0", gifu),
+}
+
+
+def download_lists() -> None:
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    rows, sources = [], []
+    with tempfile.TemporaryDirectory() as tmp:
+        for source_id, (publisher, license_id, files) in SOURCES.items():
+            listed = files()
+            if not listed:
+                raise SystemExit(f"{source_id}: 一覧のファイルが見つからない")
+            count = 0
+            for i, (url, page, reader) in enumerate(listed):
+                path = Path(tmp) / f"{source_id}_{i}{Path(url).suffix}"
+                source = fetch_file(url, path, user_agent=USER_AGENT, timeout=120)
+                sources.append(
+                    {
+                        **source,
+                        "page_url": page,
+                        "paths": [str(OUTPUT / "facility.parquet")],
+                    }
+                )
+                for n, row in enumerate(reader(path), 1):
+                    rows.append(
+                        {c: None for c in COLUMNS}
+                        | row
+                        | {
+                            "source_id": source_id,
+                            "publisher": publisher,
+                            "license_id": license_id,
+                            "source_url": url,
+                            "source_sha256": source["sha256"],
+                            "source_row": n,
+                        }
+                    )
+                    count += 1
+            logger.info("%s: %d files, %d rows", source_id, len(listed), count)
+            if count == 0:
+                raise SystemExit(f"{source_id}: 行が読めない")
+
+    lines = OUTPUT / "facility.jsonl"
+    lines.write_text(
+        "".join(json.dumps(r, ensure_ascii=False, default=str) + "\n" for r in rows)
+    )
+    con = duckdb.connect()
+    con.execute(
+        f"copy (select * from read_json('{lines}', format = 'newline_delimited', columns = {COLUMNS})) "
+        f"to '{OUTPUT / 'facility.parquet'}'"
+    )
+    con.close()
+    lines.unlink()
+    write_source_files(sources, OUTPUT / "source_file.parquet")

@@ -1,0 +1,25 @@
+name: Apply
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # 配布元は毎月から年 1 回まで更新がまちまち。毎月 20 日 04:00 JST に取る
+    - cron: "0 19 19 * *"
+  workflow_dispatch:
+
+concurrency:
+  group: sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    # Queria への書き込みは GitHub Actions の OIDC で 1 時間のトークンを取って行う
+    permissions:
+      contents: read
+      id-token: write
+    uses: queria-io/dataset-shared/.github/workflows/sync.yml@main
+    with:
+      dataset_name: sanitation
+    secrets:
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
