@@ -4,6 +4,7 @@ select
     source_id,
     publisher,
     facility_type,
+    business_type,
     business_form,
     trim(regexp_replace(name, '[\s　]+', ' ', 'g')) as name,
     trim(regexp_replace(address, '[\s　]+', ' ', 'g')) as address,

@@ -1,0 +1,72 @@
+$schema: https://tabledoc.queria.io/schemas/table/v1.json
+title: 食品営業施設
+description: |-
+  都道府県・市が公開する食品営業施設（食品衛生法の営業許可と営業届出）の一覧です。1 行が配布元の一覧の 1 行で、1 つの施設が複数の営業の種類の許可を持てば、その数だけ行があります。
+
+  - 配布元ごとに、取得した時点で最新の全件一覧だけを読みます。as_of_date がその一覧の基準日です
+  - 営業者の氏名・住所は収録しません
+  - 所在地は配布元の書き方のままで、頭に都道府県名（市の一覧は市名も）を足しただけです。「和歌山市内一円」のような移動販売の所在地もあります
+  - 緯度経度と市区町村コードは、所在地から Queria の geocoder（https://geocoder.queria.io）で求めたものです
+primary_key: [source_url, source_row]
+sources: [bodik]
+columns:
+  - name: source_id
+    title: 配布元の ID
+    description: 配布元ごとの ID。okinawa（沖縄県）・mie（三重県）など。一覧は README の「出典と利用条件」
+    dimension: categorical
+  - name: publisher
+    title: 公開した自治体
+    dimension: categorical
+  - name: business_type
+    title: 営業の種類
+    description: 飲食店営業・菓子製造業・食肉販売業など、配布元の書き方のまま（頭の丸数字だけ外した）。営業届出の行は「営業届」などのことがある
+    dimension: categorical
+  - name: business_form
+    title: 業態
+    description: 一般食堂・喫茶店・露店などの細かな区分。配布元が書いているときだけ入る
+    dimension: categorical
+  - name: name
+    title: 施設名
+  - name: address
+    title: 所在地
+  - name: phone
+    title: 電話番号
+    description: 配布元が書いているときだけ入る。市外局番の無い番号には、四日市市は 059・横須賀市は 046・豊田市は 0565 を足した
+  - name: latitude
+    title: 緯度
+    description: 所在地から Queria の geocoder で求めた代表点（建物の位置ではない）。照合できなければ NULL
+  - name: longitude
+    title: 経度
+  - name: city_code
+    title: 市区町村コード
+    description: 所在地から geocoder で求めた市区町村（5 桁）
+    entity: city
+  - name: geocoding_level
+    title: 照合の細かさ
+    description: geocoder の match_level（city・machiaza・parcel・rsdtdsp_rsdt など）。city なら市区町村までしか当たっていない
+    dimension: categorical
+  - name: permit_number
+    title: 許可番号
+  - name: permit_date
+    title: 許可年月日
+    description: 配布元の許可年月日。許可年月日が無い一覧は初回の許可日（三重県・四日市市）か施行日（横須賀市）。営業届出の行は NULL のことがある
+  - name: jurisdiction
+    title: 管轄
+    description: 管轄の保健所か自治体
+  - name: as_of_date
+    title: 一覧の基準日
+  - name: license_id
+    title: ライセンス
+    description: 配布元のライセンス
+    dimension: categorical
+  - name: source_url
+    title: 出典の URL
+    description: 取得したファイルの URL
+  - name: source_page_url
+    title: 掲載ページの URL
+  - name: source_sha256
+    title: 出典ファイルの SHA-256
+    description: source_file の sha256
+  - name: source_row
+    title: 出典ファイルの行番号
+    description: 取得したファイルの中で何行目の行か（見出しを除いて 1 から）

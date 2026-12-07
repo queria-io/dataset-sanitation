@@ -1,16 +1,16 @@
 $schema: https://tabledoc.queria.io/schemas/dataset/v1.json
 name: sanitation
-title: 理容所・美容所・クリーニング所の一覧
+title: 理容所・美容所・クリーニング所・食品営業施設の一覧
 description: |-
-  都道府県・市が公開する理容所・美容所・クリーニング所の一覧を、1 つの形にそろえたデータセットです。保健所に開設の届出をし、使用の確認を受けた施設が載ります。施設名・所在地・電話番号・確認年月日を収録し、毎月取り直します。開設者の氏名は収録しません。
+  都道府県・市が公開する理容所・美容所・クリーニング所の一覧と、食品営業施設（食品衛生法の営業許可・営業届出）の一覧を、それぞれ 1 つの形にそろえたデータセットです。施設名・所在地・電話番号・確認年月日や許可年月日を収録し、毎月取り直します。開設者・営業者の氏名は収録しません。
 
-  収録している配布元は、長野県（長野市・松本市を除く）・岐阜県・岐阜市・横浜市と、BODIK オープンデータカタログに一覧を載せている大阪府・三重県・大分県・静岡市・福岡市・寝屋川市・四日市市・大津市・船橋市・目黒区・大分市・長崎市・鹿角市、静岡県オープンデータカタログの浜松市です。配布元ごとの出典は各行の publisher・source_url・license_id 列にあります。
+  収録している配布元は、長野県（長野市・松本市を除く）・岐阜県・岐阜市・横浜市と、BODIK オープンデータカタログに一覧を載せている大阪府・三重県・大分県・静岡市・福岡市・寝屋川市・四日市市・大津市・船橋市・目黒区・大分市・長崎市・鹿角市、静岡県オープンデータカタログの浜松市です。食品営業施設は、BODIK に全件一覧を載せている沖縄県・三重県・長崎県・四日市市・長崎市・東大阪市・岡崎市・豊中市・横須賀市・豊田市・和歌山市・前橋市・船橋市・和水町です。配布元ごとの出典は各行の publisher・source_url・license_id 列にあります。
 
   出典：
   - 長野県 食品・生活衛生課オープンデータ（https://www.pref.nagano.lg.jp/shokusei/kenko/shokuhin/seikatsu/opendata.html、CC BY 4.0）を加工して作成
   - 岐阜県オープンデータカタログ 理容所・美容所届出施設一覧（岐阜県・岐阜市、https://gifu-opendata.pref.gifu.lg.jp/、CC BY）を加工して作成
   - 横浜市 環境衛生関係施設のデータ（https://www.city.yokohama.lg.jp/kurashi/sumai-kurashi/seikatsu/kaiteki/kankyodata.html、CC BY 4.0）を加工して作成
-  - BODIK オープンデータカタログ（https://data.bodik.jp/）に各自治体が載せた理容所・美容所・クリーニング所の一覧（CC BY 4.0 または CC BY、行ごとの license_id のとおり）を加工して作成
+  - BODIK オープンデータカタログ（https://data.bodik.jp/）に各自治体が載せた理容所・美容所・クリーニング所・食品営業施設の一覧（CC BY 4.0・CC BY・公共データ利用規約第 1.0 版、行ごとの license_id のとおり）を加工して作成
   - 静岡県オープンデータカタログ 浜松市 理容所台帳・美容所台帳・クリーニング所台帳（https://opendata.pref.shizuoka.jp/、CC BY）を加工して作成
 topics:
   - 理容所
@@ -21,10 +21,13 @@ topics:
   - 生活衛生
   - 保健所
   - 店舗
+  - 食品営業許可
+  - 飲食店
 language: ja
 licenses:
   - CC-BY-4.0
   - CC-BY-2.0
+  - JP-PDL-1.0
   - id: CC-BY
     title: クリエイティブ・コモンズ 表示（バージョンの指定なし）
     url: https://opendefinition.org/licenses/cc-by/
