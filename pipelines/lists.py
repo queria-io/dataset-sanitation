@@ -104,7 +104,7 @@ def page_links(url: str, pattern: str) -> list[tuple[str, re.Match]]:
     """掲載ページのリンクのうち pattern に合うものを (絶対 URL, マッチ) で返す"""
     page = fetch(url, user_agent=USER_AGENT).decode("utf-8", errors="replace")
     found = {}
-    for href in re.findall(r'href="([^"]+)"', page):
+    for href in re.findall(r'href=["\']([^"\']+)["\']', page):
         if m := re.search(pattern, href):
             found.setdefault(urljoin(url, href), m)
     return list(found.items())
@@ -392,12 +392,26 @@ def hamamatsu() -> list[tuple[str, str, Reader]]:
     ]
 
 
+KUMAMOTO_PAGES = {50: "理容所", 51: "美容所", 52: "クリーニング所"}
+
+
+def kumamoto() -> list[tuple[str, str, Reader]]:
+    """熊本市。種類ごとのページに、年度初めの全件一覧と、その後の新規開設の一覧（月ごとのシート）の Excel"""
+    files = []
+    for page_id, kind in KUMAMOTO_PAGES.items():
+        page = f"https://www.city.kumamoto.jp/dynamic/opendata/pub/detail.aspx?c_id=38&id={page_id}"
+        reader = table_reader(kind, "熊本市", "熊本県", area_code="096")
+        files += [(url, page, reader) for url, _ in page_links(page, r"\.xlsx$")]
+    return files
+
+
 SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]] = {
     # id: (公開した自治体, ライセンス, 取得するファイルの一覧)
     "nagano": ("長野県", "CC-BY-4.0", nagano),
     "yokohama": ("横浜市", "CC-BY-4.0", yokohama),
     "gifu": ("岐阜県・岐阜市", "CC-BY-2.0", gifu),
     "hamamatsu": ("浜松市", "CC-BY", hamamatsu),
+    "kumamoto_city": ("熊本市", "CC-BY-4.0", kumamoto),
     "shizuoka_city": (
         "静岡市",
         "CC-BY",
