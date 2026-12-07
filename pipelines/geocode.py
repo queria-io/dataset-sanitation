@@ -11,6 +11,7 @@ import logging
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
+from urllib.error import URLError
 from urllib.request import Request
 
 import pyarrow as pa
@@ -24,6 +25,8 @@ BATCH = 25
 # 無料のキーは 1 分に 300 回まで。送り出しの間隔でこれを守り、応答待ちは並行させる
 INTERVAL = 60 / 280
 WORKERS = 8
+# 再試行しても失敗したバッチの所在地は座標なしにして進む。この割合を超えたら止める
+MAX_FAILED = 0.05
 SCHEMA = pa.schema(
     [
         ("address", pa.string()),
@@ -60,6 +63,14 @@ def batch(addresses: list[str], key: str) -> list[dict]:
     return rows
 
 
+def settle(future, chunk: list[str]) -> list[dict] | None:
+    try:
+        return future.result()
+    except URLError as error:
+        logger.warning("geocode: batch of %d failed (%s)", len(chunk), error)
+        return None
+
+
 def geocode(addresses: list[str]) -> pa.Table:
     key = os.environ.get("QUERIA_API_KEY")
     if not key:
@@ -70,10 +81,19 @@ def geocode(addresses: list[str]) -> pa.Table:
         for chunk in chunks:
             futures.append(pool.submit(batch, chunk, key))
             time.sleep(INTERVAL)
-        rows = [row for f in futures for row in f.result()]
+        results = [settle(f, chunk) for f, chunk in zip(futures, chunks)]
+    failed = sum(r is None for r in results)
+    if failed > len(chunks) * MAX_FAILED:
+        raise RuntimeError(f"geocoder のバッチが {failed}/{len(chunks)} 失敗した")
+    rows = [
+        row
+        for r, chunk in zip(results, chunks)
+        for row in (r if r is not None else [{"address": a} for a in chunk])
+    ]
     logger.info(
-        "geocode: %d addresses, %d with coordinates",
+        "geocode: %d addresses, %d with coordinates, %d failed batches",
         len(rows),
-        sum(r["latitude"] is not None for r in rows),
+        sum(r.get("latitude") is not None for r in rows),
+        failed,
     )
     return pa.Table.from_pylist(rows, schema=SCHEMA)
