@@ -13,7 +13,6 @@ import time
 from urllib.request import Request
 
 import pyarrow as pa
-
 from shared.fetch import request
 
 logger = logging.getLogger("pipelines")
