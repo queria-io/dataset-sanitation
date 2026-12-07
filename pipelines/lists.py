@@ -6,7 +6,6 @@
 出力:
 - data/facility.parquet（1 行が 1 施設。列は COLUMNS）
 - data/source_file.parquet（取得したファイルの記録）
-- data/geocode.parquet（所在地ごとの座標と市区町村コード。pipelines/geocode.py）
 """
 
 import csv
@@ -25,7 +24,6 @@ import duckdb
 import openpyxl
 
 from pipelines import tables
-from pipelines.geocode import geocode
 from pipelines.source_file import write_source_files
 from shared.fetch import fetch, fetch_file
 
@@ -618,4 +616,3 @@ def download_lists() -> None:
     con.close()
     lines.unlink()
     write_source_files(sources, OUTPUT / "source_file.parquet")
-    geocode(OUTPUT / "facility.parquet", OUTPUT / "geocode.parquet")
