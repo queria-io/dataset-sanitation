@@ -16,6 +16,7 @@ from urllib.parse import quote, urlsplit
 from zipfile import Path as ZipPath
 
 import openpyxl
+import xlrd
 from shared.fetch import fetch
 
 # 出力の列ごとに、配布元が使う見出しの名前（完全一致、空白を除いて比べる）
@@ -45,6 +46,7 @@ HEADERS = {
         "営業所所在地",
         "営業所所在地1",
     ),
+    "address_detail": ("営業所所在地2", "営業所所在地２"),
     "phone": (
         "施設電話番号",
         "施設_電話番号",
@@ -116,16 +118,31 @@ def csv_rows(path: Path | ZipPath) -> Iterator[list]:
 
 
 def excel_rows(path: Path) -> Iterator[list]:
+    if path.suffix == ".xls":
+        workbook = xlrd.open_workbook(path, on_demand=True)
+        try:
+            for sheet in workbook.sheets():
+                for index in range(sheet.nrows):
+                    yield [
+                        int(value) if isinstance(value, float) and value.is_integer() else value
+                        for value in sheet.row_values(index)
+                    ]
+        finally:
+            workbook.release_resources()
+        return
     workbook = openpyxl.load_workbook(path, read_only=True, data_only=True)
-    for sheet in workbook.worksheets:
-        yield from (list(r) for r in sheet.iter_rows(values_only=True))
+    try:
+        for sheet in workbook.worksheets:
+            yield from (list(r) for r in sheet.iter_rows(values_only=True))
+    finally:
+        workbook.close()
 
 
 def records(path: Path | ZipPath) -> Iterator[dict]:
     """見出しの名前を出力の列名に置き換えた dict を返す。見出しの無いシート・ファイルは何も返さない"""
     rows = (
         excel_rows(path)
-        if isinstance(path, Path) and path.suffix in (".xlsx", ".xlsm")
+        if isinstance(path, Path) and path.suffix in (".xls", ".xlsx", ".xlsm")
         else csv_rows(path)
     )
     columns = None

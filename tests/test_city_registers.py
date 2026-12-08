@@ -1,0 +1,38 @@
+from datetime import date
+from unittest import TestCase
+from unittest.mock import patch
+
+from pipelines import lists
+
+
+class CityRegisterTests(TestCase):
+    def test_selects_latest_full_list_and_tolerates_unclosed_title(self):
+        page = "https://example.org/opendata/detail"
+        html = """
+            <a href="current.xlsx"><span>クリーニング所一覧(令和8年（2026年）3月31日現在</span></a>
+            <a href="previous.xlsx">クリーニング所一覧（令和7年3月31日現在）</a>
+            <a href="monthly.xlsx">クリーニング所一覧（令和8年4月30日現在）新規許可施設一覧</a>
+            <a href="https://other.example.org/list.xlsx">クリーニング所一覧（令和9年3月31日現在）</a>
+        """
+        with patch.object(lists, "fetch", return_value=html.encode()):
+            self.assertEqual(
+                lists.latest_city_register(page, "クリーニング所"),
+                (date(2026, 3, 31), "https://example.org/opendata/current.xlsx"),
+            )
+
+    def test_selects_legacy_excel_link_from_nagoya(self):
+        html = '<a href="../data/register.xls">美容所一覧（令和8年10月31日現在） （Excel）</a>'
+        with patch.object(lists, "fetch", return_value=html.encode()):
+            self.assertEqual(
+                lists.latest_city_register("https://example.org/page/index.html", "美容所"),
+                (date(2026, 10, 31), "https://example.org/data/register.xls"),
+            )
+
+    def test_rejects_ambiguous_current_links(self):
+        html = """
+            <a href="first.xlsx">理容所一覧（令和8年3月31日現在）</a>
+            <a href="second.xlsx">理容所一覧（令和8年3月31日現在）</a>
+        """
+        with patch.object(lists, "fetch", return_value=html.encode()):
+            with self.assertRaises(SystemExit):
+                lists.latest_city_register("https://example.org/detail", "理容所")

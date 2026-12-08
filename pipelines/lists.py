@@ -18,8 +18,9 @@ import tempfile
 import zipfile
 from collections.abc import Callable, Iterator
 from datetime import date, datetime
+from html import unescape
 from pathlib import Path
-from urllib.parse import quote, urljoin
+from urllib.parse import quote, urljoin, urlsplit
 
 import duckdb
 import openpyxl
@@ -313,6 +314,7 @@ def table_reader(
     city: str | None = None,
     area_code: str | None = None,
     as_of: date | None = None,
+    include_address_detail: bool = False,
 ) -> Reader:
     """指定した業種を読む。kind が None の場合は行の業種から判定する"""
 
@@ -340,6 +342,8 @@ def table_reader(
             detail = clean(r.get("name_detail"))
             if detail and detail != name:
                 name = f"{name} {detail}"
+            if include_address_detail and (address_detail := clean(r.get("address_detail"))):
+                address = f"{address} {address_detail}"
             yield {
                 "facility_type": facility_type,
                 "business_form": form,
@@ -527,16 +531,62 @@ def hamamatsu() -> list[tuple[str, str, Reader]]:
     ]
 
 
+NAGOYA_PAGE = "https://www.city.nagoya.jp/kenkofukushi/eisei/1014926/1015506/1015507.html"
 KUMAMOTO_PAGES = {50: "理容所", 51: "美容所", 52: "クリーニング所"}
 
 
+def latest_city_register(page: str, kind: str) -> tuple[date, str]:
+    """掲載リンクの表題に基準日がある全件一覧から、最も新しいものを選ぶ"""
+    html = fetch(page, user_agent=USER_AGENT).decode("utf-8")
+    candidates = set()
+    for href, contents in re.findall(
+        r"""<a\s+[^>]*?\bhref\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a\s*>""",
+        html,
+        flags=re.IGNORECASE | re.DOTALL,
+    ):
+        title = unescape(re.sub(r"<[^>]+>", "", contents)).strip()
+        title = re.sub(r"[（(]\s*\d{4}年\s*[）)]", "", title)
+        match = re.match(
+            rf"{re.escape(kind)}一覧\s*[（(]\s*((?:令和\d+|\d{{4}})年\s*\d+月\s*\d+日)\s*現在",
+            title,
+        )
+        if match is None or tables.NOT_FULL.search(title):
+            continue
+        url = urljoin(page, unescape(href))
+        location = urlsplit(url)
+        if location.scheme != "https" or location.netloc != urlsplit(page).netloc:
+            continue
+        if location.path.lower().endswith((".xls", ".xlsx")) and (day := to_date(match[1])):
+            candidates.add((day, url))
+    if not candidates:
+        raise SystemExit(f"{page}: {kind}の基準日付き全件一覧が見つからない")
+    latest = max(day for day, _ in candidates)
+    urls = sorted(url for day, url in candidates if day == latest)
+    if len(urls) != 1:
+        raise SystemExit(f"{page}: {kind}の最新の全件一覧が一つに定まらない")
+    return latest, urls[0]
+
+
+def nagoya() -> list[tuple[str, str, Reader]]:
+    as_of, url = latest_city_register(NAGOYA_PAGE, "美容所")
+    reader = table_reader("美容所", "名古屋市", "愛知県", city="名古屋市", as_of=as_of)
+    return [(url, NAGOYA_PAGE, require_facilities(reader, "名古屋市: 美容所"))]
+
+
 def kumamoto() -> list[tuple[str, str, Reader]]:
-    """熊本市。種類ごとのページに、年度初めの全件一覧と、その後の新規開設の一覧（月ごとのシート）の Excel"""
     files = []
     for page_id, kind in KUMAMOTO_PAGES.items():
         page = f"https://www.city.kumamoto.jp/dynamic/opendata/pub/detail.aspx?c_id=38&id={page_id}"
-        reader = table_reader(kind, "熊本市", "熊本県", area_code="096")
-        files += [(url, page, reader) for url, _ in page_links(page, r"\.xlsx$")]
+        as_of, url = latest_city_register(page, kind)
+        reader = table_reader(
+            kind,
+            "熊本市",
+            "熊本県",
+            area_code="096",
+            as_of=as_of,
+            include_address_detail=True,
+        )
+        files.append((url, page, require_facilities(reader, f"熊本市: {kind}")))
     return files
 
 
@@ -546,6 +596,7 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
     "yokohama": ("横浜市", "CC-BY-4.0", yokohama),
     "gifu": ("岐阜県・岐阜市", "CC-BY-2.0", gifu),
     "hamamatsu": ("浜松市", "CC-BY", hamamatsu),
+    "nagoya_city": ("名古屋市", "CC-BY-4.0", nagoya),
     "kumamoto_city": ("熊本市", "CC-BY-4.0", kumamoto),
     "shizuoka_city": (
         "静岡市",
@@ -770,7 +821,7 @@ def download_lists() -> None:
                 raise SystemExit(f"{source_id}: 一覧のファイルが見つからない")
             count = 0
             for i, (url, page, reader) in enumerate(listed):
-                path = Path(tmp) / f"{source_id}_{i}{Path(url).suffix}"
+                path = Path(tmp) / f"{source_id}_{i}{Path(urlsplit(url).path).suffix.lower()}"
                 tables.pace_bodik(url)
                 source = fetch_file(url, path, user_agent=USER_AGENT, timeout=120)
                 sources.append(
