@@ -53,9 +53,9 @@ def batch(addresses: list[str], key: str) -> list[dict]:
         rows.append(
             {
                 "address": item["address"],
-                "latitude": best.get("lat"),
-                "longitude": best.get("lng"),
-                "lg_code": best.get("lg_code"),
+                "latitude": best.get("latitude"),
+                "longitude": best.get("longitude"),
+                "lg_code": best.get("local_government_code"),
                 "match_level": best.get("match_level"),
                 "coordinates_level": best.get("coordinates_level"),
             }

@@ -44,7 +44,7 @@ columns:
     entity: city
   - name: geocoding_level
     title: 照合の細かさ
-    description: geocoder の match_level（city・machiaza・parcel・rsdtdsp_rsdt など）。city なら市区町村までしか当たっていない
+    description: geocoder の match_level（city・larger_section_town・land_number・residence_number など）。city なら市区町村までしか当たっていない
     dimension: categorical
   - name: permit_number
     title: 確認番号・許可番号
