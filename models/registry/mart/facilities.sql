@@ -10,7 +10,7 @@ select
     f.phone,
     g.latitude,
     g.longitude,
-    left(g.lg_code, 5) as city_code,
+    left(g.local_government_code, 5) as city_code,
     g.match_level as geocoding_level,
     f.permit_number,
     f.confirmed_date,

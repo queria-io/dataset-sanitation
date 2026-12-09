@@ -6,6 +6,9 @@ profile: "sanitation"
 model-paths: ["models"]
 macro-paths: ["shared/macros"]
 
+vars:
+  public_names: true
+
 clean-targets:
   - "target"
   - "dbt_packages"
@@ -15,12 +18,14 @@ models:
     +database: sanitation
     +materialized: table
     # raw は取得したまま、stg は型付けと列名の付け替え。raw は mart の SQL に展開し、テーブルは作らない。
-    # stg は intermediate の Python モデル（int_geocode）が読むので表にする（Python モデルは ephemeral を読めない）
+    # stg_facility は intermediate の Python モデル（int_geocode）が読むので表にし、hidden: true で公開しない（Python モデルは ephemeral を読めない）
     registry:
       raw:
         +materialized: ephemeral
       stg:
-        +materialized: table
+        +materialized: ephemeral
+        stg_facility:
+          +materialized: table
       # 所在地から求めた座標など、配布元の値ではない加工の途中の表
       intermediate:
         +materialized: table

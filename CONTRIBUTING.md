@@ -21,4 +21,4 @@ BODIK（https://data.bodik.jp/）に載っている自治体は、`bodik()` に�
 - 足す前に、配布元のライセンスが再配布を認めていることを確かめ、`license_id` に書きます
 - 開設者の氏名など個人の情報は取り込みません
 - 新しく開設した施設だけの一覧（毎月の新規届出）は使いません。全件の一覧がある配布元だけを足します
-- `tabledoc.yml` と `models/registry/mart/facility.tabledoc.yml`・`README.md` の配布元の一覧も直します
+- `tabledoc.yml` と `models/registry/mart/facilities.tabledoc.yml`・`README.md` の配布元の一覧も直します

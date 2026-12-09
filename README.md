@@ -30,8 +30,8 @@
 
 | テーブル | 内容 |
 | --- | --- |
-| `registry.facility` | 1 行が配布元の一覧の 1 行。所在地から求めた緯度経度と市区町村コード付き |
-| `registry.source_file` | 取得したファイルの一覧 |
+| `registry.facilities` | 1 行が配布元の一覧の 1 行。所在地から求めた緯度経度と市区町村コード付き |
+| `registry.source_files` | 取得したファイルの一覧 |
 
 ## 使い方
 
@@ -39,7 +39,7 @@
 
 ```sql
 SELECT regexp_extract(address, '^(.+?[都道府県])(.+?[市区町村])', 2) AS city, count(*) AS salons
-FROM sanitation.registry.facility
+FROM sanitation.registry.facilities
 WHERE facility_type = '美容所'
 GROUP BY city
 ORDER BY salons DESC;
