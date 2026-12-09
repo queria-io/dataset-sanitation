@@ -67,7 +67,7 @@ columns:
     title: 掲載ページの URL
   - name: source_sha256
     title: 出典ファイルの SHA-256
-    description: source_file の sha256
+    description: source_files の sha256
   - name: source_row
     title: 出典ファイルの行番号
     description: 取得したファイルの中で何行目の施設か（見出しを除いて 1 から）
