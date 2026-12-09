@@ -1,7 +1,7 @@
 {# 取得したファイルの記録を型付けする。paths はそのファイルから作った手元のファイルで、各テーブルの行と結び付けるのに使う #}
 
 select
-    url,
+    url as source_url,
     page_url,
     sha256,
     bytes,

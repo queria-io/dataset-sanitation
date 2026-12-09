@@ -2,4 +2,4 @@
 
 select * exclude (paths)
 from {{ ref('stg_source_file') }}
-order by url
+order by source_url

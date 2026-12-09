@@ -1,7 +1,7 @@
 version: 2
 
 models:
-  - name: facility
+  - name: facilities
     columns:
       - name: source_id
         data_tests: [not_null]
@@ -20,9 +20,9 @@ models:
           - not_null
           - relationships:
               arguments:
-                to: ref('source_file')
+                to: ref('source_files')
                 field: sha256
-  - name: source_file
+  - name: source_files
     columns:
       - name: sha256
         data_tests: [unique, not_null]
