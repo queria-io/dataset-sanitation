@@ -1,3 +1,3 @@
 $schema: https://tabledoc.queria.io/schemas/table/v1.json
-description: raw の一覧の行を型付けして空白と電話番号をそろえたもの。Python モデル int_geocode は ephemeral のモデルを読めないので、表に残している
+description: raw の一覧の行に型を付け、空白と電話番号の表記を統一したテーブルです。Python モデル int_geocode は ephemeral のモデルを読めないため、テーブルとして残しています
 hidden: true
