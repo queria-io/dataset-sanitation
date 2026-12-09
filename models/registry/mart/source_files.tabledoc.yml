@@ -1,9 +1,16 @@
 $schema: https://tabledoc.queria.io/schemas/table/v1.json
-title: 取得したファイル
-description: |-
-  このデータセットを作るときに取得したファイルの一覧です。1 行が 1 つのファイルです。
+title:
+  ja: 取得したファイル
+  en: Source files
+description:
+  ja: |-
+    このデータセットを作るときに取得したファイルの一覧です。1 行が 1 つのファイルです。
 
-  - ほかのテーブルの source_sha256 が、この sha256 に当たります
+    - ほかのテーブルの source_sha256 は、このテーブルの sha256 に対応します
+  en: |-
+    A list of the files retrieved to build this dataset. Each row is one file.
+
+    - The source_sha256 column of the other tables corresponds to sha256 in this table.
 primary_key: [sha256]
 columns:
   - name: source_url
