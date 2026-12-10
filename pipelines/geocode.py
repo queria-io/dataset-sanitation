@@ -6,12 +6,12 @@ API キーは環境変数 QUERIA_API_KEY で渡す。
 dbt の intermediate のモデル int_geocode から呼ぶ。
 """
 
+import http.client
 import json
 import logging
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
-from urllib.error import URLError
 from urllib.request import Request
 
 import pyarrow as pa
@@ -64,9 +64,11 @@ def batch(addresses: list[str], key: str) -> list[dict]:
 
 
 def settle(future, chunk: list[str]) -> list[dict] | None:
+    # 再試行しきって残った通信の失敗を拾う。応答の読み取りで出たタイムアウトや接続断は
+    # URLError に包まれずに TimeoutError などの OSError や IncompleteRead で届く
     try:
         return future.result()
-    except URLError as error:
+    except (OSError, http.client.HTTPException) as error:
         logger.warning("geocode: batch of %d failed (%s)", len(chunk), error)
         return None
 
