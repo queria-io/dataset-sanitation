@@ -10,7 +10,7 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: [理容所, 美容所, クリーニング所]
+                values: [理容所, 美容所, クリーニング所, 旅館]
       - name: name
         data_tests: [not_null]
       - name: address

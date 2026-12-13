@@ -36,3 +36,15 @@ class CityRegisterTests(TestCase):
         with patch.object(lists, "fetch", return_value=html.encode()):
             with self.assertRaises(SystemExit):
                 lists.latest_city_register("https://example.org/detail", "理容所")
+
+
+class PageLinkTests(TestCase):
+    def test_resolves_links_against_base_href(self):
+        html = """
+            <base href="https://example.org/kenko/" />
+            <a href="./cmsfiles/20260630ryokan.csv">旧</a>
+            <a href="./cmsfiles/20260731ryokan.csv">新</a>
+        """
+        with patch.object(lists, "fetch", return_value=html.encode()):
+            url, _, _ = lists.osaka_city_lodging()[0]
+        self.assertEqual(url, "https://example.org/kenko/cmsfiles/20260731ryokan.csv")

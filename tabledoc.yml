@@ -1,13 +1,13 @@
 $schema: https://tabledoc.queria.io/schemas/dataset/v1.json
 name: sanitation
 title:
-  ja: 理容所・美容所・クリーニング所の一覧
-  en: Lists of Barbershops, Beauty Salons and Cleaning Facilities
+  ja: 理容所・美容所・クリーニング所・旅館業の施設の一覧
+  en: Lists of Barbershops, Beauty Salons, Cleaning Facilities and Lodging Facilities
 description:
   ja: |-
-    都道府県・市が公開する理容所・美容所・クリーニング所の一覧を、共通の形式に統一したデータセットです。保健所に開設の届出をし、使用の確認を受けた施設が載ります。施設名・所在地・電話番号・確認年月日を収録し、毎月取得し直します。開設者の氏名は収録しません。
+    都道府県・市が公開する理容所・美容所・クリーニング所・旅館業の施設の一覧を、共通の形式に統一したデータセットです。理容所・美容所・クリーニング所は保健所に開設の届出をし使用の確認を受けた施設、旅館業の施設は旅館業法の営業の許可を受けた施設が載ります。施設名・所在地・電話番号・確認年月日を収録し、毎月取得し直します。開設者の氏名は収録しません。
 
-    収録している配布元は、長野県（長野市・松本市を除く）・岐阜県・岐阜市・横浜市と、BODIK オープンデータカタログに一覧を載せている大阪府・三重県・大分県・静岡市・福岡市・寝屋川市・四日市市・大津市・船橋市・目黒区・大分市・長崎市・鹿角市・北九州市・豊田市・横須賀市・豊中市・前橋市、静岡県オープンデータカタログの浜松市、名古屋市、熊本市です。配布元ごとの出典は各行の publisher・source_url・license_id 列にあります。
+    収録している配布元は、長野県（長野市・松本市を除く）・岐阜県・岐阜市・横浜市と、BODIK オープンデータカタログに一覧を載せている大阪府・三重県・大分県・静岡市・福岡市・寝屋川市・四日市市・大津市・船橋市・目黒区・大分市・長崎市・鹿角市・北九州市・豊田市・横須賀市・豊中市・前橋市、静岡県オープンデータカタログの浜松市、名古屋市、熊本市です。旅館業の施設は大阪市の一覧を収録しています。配布元ごとの出典は各行の publisher・source_url・license_id 列にあります。
 
     出典：
     - 長野県 食品・生活衛生課オープンデータ（https://www.pref.nagano.lg.jp/shokusei/kenko/shokuhin/seikatsu/opendata.html、CC BY 4.0）を加工して作成
@@ -17,10 +17,11 @@ description:
     - 静岡県オープンデータカタログ 浜松市 理容所台帳・美容所台帳・クリーニング所台帳（https://opendata.pref.shizuoka.jp/、CC BY）を加工して作成
     - 名古屋市 美容所一覧（https://www.city.nagoya.jp/kenkofukushi/eisei/1014926/1015506/1015507.html、CC BY 4.0）を加工して作成
     - 熊本市オープンデータ 理容所一覧・美容所一覧・クリーニング所一覧（https://www.city.kumamoto.jp/dynamic/opendata/pub/default.aspx?c_id=38、CC BY 4.0）を加工して作成
+    - 大阪市 旅館業施設一覧（https://www.city.osaka.lg.jp/kenko/page/0000382418.html、CC BY 4.0）を加工して作成
   en: |-
-    A dataset that standardizes the lists of barbershops, beauty salons and cleaning facilities published by prefectures and cities into one format. It lists the facilities that notified a health center of their opening and received a confirmation for use. It holds the facility name, address, phone number and confirmation date, and is retrieved again every month. It does not hold the names of the operators.
+    A dataset that standardizes the lists of barbershops, beauty salons, cleaning facilities and lodging facilities published by prefectures and cities into one format. Barbershops, beauty salons and cleaning facilities are those that notified a health center of their opening and received a confirmation for use; lodging facilities are those licensed under the Hotel Business Act. It holds the facility name, address, phone number and confirmation date, and is retrieved again every month. It does not hold the names of the operators.
 
-    The distribution sources are Nagano Prefecture (excluding Nagano City and Matsumoto City), Gifu Prefecture, Gifu City and Yokohama City, plus Osaka Prefecture, Mie Prefecture, Oita Prefecture, Shizuoka City, Fukuoka City, Neyagawa City, Yokkaichi City, Otsu City, Funabashi City, Meguro Ward, Oita City, Nagasaki City, Kazuno City, Kitakyushu City, Toyota City, Yokosuka City, Toyonaka City and Maebashi City, which list their data in the BODIK Open Data Catalog, and Hamamatsu City in the Shizuoka Prefecture Open Data Catalog, Nagoya City and Kumamoto City. The source of each distribution is in the publisher, source_url and license_id columns of each row.
+    The distribution sources are Nagano Prefecture (excluding Nagano City and Matsumoto City), Gifu Prefecture, Gifu City and Yokohama City, plus Osaka Prefecture, Mie Prefecture, Oita Prefecture, Shizuoka City, Fukuoka City, Neyagawa City, Yokkaichi City, Otsu City, Funabashi City, Meguro Ward, Oita City, Nagasaki City, Kazuno City, Kitakyushu City, Toyota City, Yokosuka City, Toyonaka City and Maebashi City, which list their data in the BODIK Open Data Catalog, and Hamamatsu City in the Shizuoka Prefecture Open Data Catalog, Nagoya City and Kumamoto City. Lodging facilities come from the Osaka City list. The source of each distribution is in the publisher, source_url and license_id columns of each row.
 
     Source:
     - Created by processing Nagano Prefecture Food and Living Sanitation Division open data (https://www.pref.nagano.lg.jp/shokusei/kenko/shokuhin/seikatsu/opendata.html, CC BY 4.0)
@@ -30,12 +31,16 @@ description:
     - Created by processing the Hamamatsu City barbershop, beauty salon and cleaning facility registries in the Shizuoka Prefecture Open Data Catalog (https://opendata.pref.shizuoka.jp/, CC BY)
     - Created by processing the Nagoya City list of beauty salons (https://www.city.nagoya.jp/kenkofukushi/eisei/1014926/1015506/1015507.html, CC BY 4.0)
     - Created by processing the Kumamoto City Open Data lists of barbershops, beauty salons and cleaning facilities (https://www.city.kumamoto.jp/dynamic/opendata/pub/default.aspx?c_id=38, CC BY 4.0)
+    - Created by processing the Osaka City list of lodging facilities (https://www.city.osaka.lg.jp/kenko/page/0000382418.html, CC BY 4.0)
 topics:
   - 理容所
   - 美容所
   - 理容室
   - 美容室
   - クリーニング所
+  - 旅館
+  - ホテル
+  - 簡易宿所
   - 生活衛生
   - 保健所
   - 店舗
@@ -73,6 +78,9 @@ sources:
   - id: kumamoto_city
     title: 熊本市オープンデータ
     url: https://www.city.kumamoto.jp/dynamic/opendata/pub/default.aspx?c_id=38
+  - id: osaka_city_lodging
+    title: 大阪市 旅館業施設一覧
+    url: https://www.city.osaka.lg.jp/kenko/page/0000382418.html
 
 contributors:
   - id: nagano
@@ -171,9 +179,13 @@ contributors:
     title: 前橋市
     url: https://www.city.maebashi.gunma.jp/
     roles: [rightsHolder]
+  - id: osaka_city
+    title: 大阪市
+    url: https://www.city.osaka.lg.jp/
+    roles: [rightsHolder]
 
 spatial_coverage: [JP]
 update_frequency: monthly
 schemas:
   - name: registry
-    title: 理容所・美容所・クリーニング所
+    title: 理容所・美容所・クリーニング所・旅館業の施設
