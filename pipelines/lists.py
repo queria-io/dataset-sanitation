@@ -1,4 +1,4 @@
-"""都道府県・市が公開する理容所・美容所・クリーニング所の一覧を取得し、1 つの形にそろえる。
+"""都道府県・市が公開する理容所・美容所・クリーニング所・旅館業の施設の一覧を取得し、1 つの形にそろえる。
 
 配布元ごとに掲載ページから最新の全件一覧のリンクを読み取り、ファイルを取得して行を取り出す。
 開設者の氏名（個人名）は取り込まない。
@@ -105,10 +105,13 @@ def clean(value) -> str | None:
 def page_links(url: str, pattern: str) -> list[tuple[str, re.Match]]:
     """掲載ページのリンクのうち pattern に合うものを (絶対 URL, マッチ) で返す"""
     page = fetch(url, user_agent=USER_AGENT).decode("utf-8", errors="replace")
+    # <base href> があればリンクはそこから読む（大阪市）
+    base = re.search(r'<base\s[^>]*href=["\']([^"\']+)["\']', page, re.IGNORECASE)
+    root = urljoin(url, base[1]) if base else url
     found = {}
     for href in re.findall(r'href=["\']([^"\']+)["\']', page):
         if m := re.search(pattern, href):
-            found.setdefault(urljoin(url, href), m)
+            found.setdefault(urljoin(root, href), m)
     return list(found.items())
 
 
@@ -590,6 +593,20 @@ def kumamoto() -> list[tuple[str, str, Reader]]:
     return files
 
 
+OSAKA_CITY_LODGING_PAGE = "https://www.city.osaka.lg.jp/kenko/page/0000382418.html"
+
+
+def osaka_city_lodging() -> list[tuple[str, str, Reader]]:
+    """大阪市の旅館業施設一覧。掲載ページの「YYYYMMDDryokan.csv」から最も新しい日付のものを読む。営業者名は取らない"""
+    links = page_links(OSAKA_CITY_LODGING_PAGE, r"(\d{8})ryokan\.csv$")
+    if not links:
+        raise SystemExit("大阪市: 旅館業施設一覧が見つからない")
+    url, m = max(links, key=lambda link: link[1][1])
+    as_of = date(int(m[1][:4]), int(m[1][4:6]), int(m[1][6:]))
+    reader = table_reader("旅館", "大阪市", "大阪府", city="大阪市", as_of=as_of)
+    return [(url, OSAKA_CITY_LODGING_PAGE, require_facilities(reader, "大阪市: 旅館"))]
+
+
 SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]] = {
     # id: (公開した自治体, ライセンス, 取得するファイルの一覧)
     "nagano": ("長野県", "CC-BY-4.0", nagano),
@@ -598,6 +615,7 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
     "hamamatsu": ("浜松市", "CC-BY", hamamatsu),
     "nagoya_city": ("名古屋市", "CC-BY-4.0", nagoya),
     "kumamoto_city": ("熊本市", "CC-BY-4.0", kumamoto),
+    "osaka_city_lodging": ("大阪市", "CC-BY-4.0", osaka_city_lodging),
     "shizuoka_city": (
         "静岡市",
         "CC-BY",
