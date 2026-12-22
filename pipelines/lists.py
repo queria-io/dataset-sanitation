@@ -1,4 +1,4 @@
-"""都道府県・市が公開する理容所・美容所・クリーニング所・旅館業の施設の一覧を取得し、1 つの形にそろえる。
+"""都道府県・市区が公開する理容所・美容所・クリーニング所・旅館業の施設の一覧を取得し、1 つの形にそろえる。
 
 配布元ごとに掲載ページから最新の全件一覧のリンクを読み取り、ファイルを取得して行を取り出す。
 開設者の氏名（個人名）は取り込まない。
@@ -10,6 +10,7 @@
 
 import calendar
 import csv
+import hashlib
 import io
 import json
 import logging
@@ -17,14 +18,15 @@ import re
 import tempfile
 import zipfile
 from collections.abc import Callable, Iterator
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from html import unescape
 from pathlib import Path
-from urllib.parse import quote, urljoin, urlsplit
+from urllib.parse import quote, unquote, urlencode, urljoin, urlsplit
+from urllib.request import Request
 
 import duckdb
 import openpyxl
-from shared.fetch import fetch, fetch_file
+from shared.fetch import fetch, fetch_file, request
 
 from pipelines import tables
 from pipelines.source_file import write_source_files
@@ -318,28 +320,34 @@ def table_reader(
     area_code: str | None = None,
     as_of: date | None = None,
     include_address_detail: bool = False,
+    sheet_name: str | None = None,
 ) -> Reader:
     """指定した業種を読む。kind が None の場合は行の業種から判定する"""
 
     def reader(path: Path | zipfile.Path) -> Iterator[dict]:
-        for r in tables.records(path):
+        for r in tables.records(path, sheet_name):
             name = clean(r.get("name"))
             address = clean(r.get("address"))
             form = clean(r.get("business_form"))
+            industry = clean(r.get("industry")) or ""
+            if "無店舗" in industry or industry.startswith("移動"):
+                continue
             facility_type = kind
             if facility_type is None:
-                industry = clean(r.get("industry")) or ""
+                industry = industry or form or ""
                 if industry.startswith("クリーニング業"):
                     facility_type = "クリーニング所"
                     form = industry
                 elif industry in TYPES:
                     facility_type = industry
+                elif industry in KINDS:
+                    facility_type = KINDS[industry]
             if (
                 not name
                 or not address
                 or address == "移動"
                 or not facility_type
-                or (form and "無店舗" in form)
+                or (form and ("無店舗" in form or form.startswith("移動")))
             ):
                 continue
             detail = clean(r.get("name_detail"))
@@ -363,6 +371,60 @@ def table_reader(
 
 
 KINDS = {"理容": "理容所", "美容": "美容所", "クリーニング": "クリーニング所"}
+
+
+def file_links(page: str) -> list[tuple[str, str]]:
+    """直接配布する一覧の URL と表示名。中野区はダウンロード先が data-downloadpath にある。"""
+    html = tables.decode(fetch(page, user_agent=USER_AGENT))
+    links = []
+    for attrs, body in re.findall(r"<a\s+([^>]+)>(.*?)</a\s*>", html, re.I | re.S):
+        urls = dict(re.findall(r"""(?:^|\s)(href|data-downloadpath)\s*=\s*["']([^"']+)["']""", attrs))
+        href = urls.get("data-downloadpath") or urls.get("href")
+        if not href:
+            continue
+        url = urljoin(page, unescape(href))
+        if urlsplit(url).scheme in ("http", "https"):
+            links.append((url, unescape(re.sub(r"<[^>]*>", "", body)).strip()))
+    return links
+
+
+def full_list_links(page: str) -> list[tuple[str, str, str]]:
+    """日付を読める一覧は新しい順に、同日や日付がない一覧は掲載順に返す。"""
+    files = []
+    for url, title in file_links(page):
+        path = unquote(urlsplit(url).path)
+        if not path.lower().endswith((".csv", ".xls", ".xlsx", ".tsv")):
+            continue
+        if re.search("新規|廃止|廃業|承継|変更", title + path):
+            continue
+        files.append((url, title, path))
+    return sorted(files, key=lambda f: to_date(f[1]) or date.min, reverse=True)
+
+
+def linked_files(
+    page: str,
+    patterns: dict[str | None, str] | list[tuple[str, str]],
+    jurisdiction: str,
+    prefecture: str,
+    city: str | None = None,
+    include_address_detail: bool = False,
+    area_code: str | None = None,
+) -> list[tuple[str, str, Reader]]:
+    """全件一覧を業種ごとに差し替える、または新しい順に並べる掲載ページ。"""
+    links = full_list_links(page)
+    files = []
+    for kind, pattern in (patterns.items() if isinstance(patterns, dict) else patterns):
+        for url, title, path in links:
+            if re.search(pattern, title) or re.search(pattern, path):
+                reader = table_reader(
+                    KINDS[kind] if kind else None, jurisdiction, prefecture, city,
+                    area_code=area_code, as_of=to_date(title), include_address_detail=include_address_detail,
+                )
+                files.append((url, page, require_facilities(reader, url)))
+                break
+        else:
+            raise SystemExit(f"{page}: {kind or jurisdiction}の全件一覧が見つからない")
+    return files
 
 
 def bodik(
@@ -607,6 +669,174 @@ def osaka_city_lodging() -> list[tuple[str, str, Reader]]:
     return [(url, OSAKA_CITY_LODGING_PAGE, require_facilities(reader, "大阪市: 旅館"))]
 
 
+def hokkaido(office: str, page: str):
+    """道立保健所の生活衛生関係施設一覧は、根拠法ごとにシートが分かれている。"""
+    def reader(path: Path) -> Iterator[dict]:
+        for sheet, kind in (
+            ("理容師法", "理容所"),
+            ("美容師法", "美容所"),
+            ("クリーニング業法", "クリーニング所"),
+        ):
+            read = table_reader(kind, office, "北海道", sheet_name=sheet)
+            yield from require_facilities(read, f"{office} {sheet}")(path)
+
+    def files():
+        for url, title, path in full_list_links(page):
+            if path.endswith(".xlsx") and re.search(r"生活衛生|環境衛生|_kan_|_環境_", title + path):
+                return [(url, page, reader)]
+        raise SystemExit(f"{office}: 生活衛生関係施設一覧が見つからない")
+
+    return files
+
+
+def fujisawa() -> list[tuple[str, str, Reader]]:
+    """藤沢市はリンクに日付しかないので、全施設の節の表題から業種を読む。"""
+    page = "https://www.city.fujisawa.kanagawa.jp/seiei/kankyouopendate.html"
+    html = tables.decode(fetch(page, user_agent=USER_AGENT))
+    section = html.partition("営業している全施設")[2]
+    files = []
+    for kind in KINDS.values():
+        table = section.partition(f"{kind}一覧")[2].partition("</table>")[0]
+        links = re.findall(r'href="([^"]+\.csv)"[^>]*>(\d+)年(\d+)月末現在', table)
+        if not links:
+            raise SystemExit(f"{page}: {kind}の全施設一覧が見つからない")
+        href, year, month = max(links, key=lambda link: (int(link[1]), int(link[2])))
+        y, m = int(year), int(month)
+        as_of = date(y, m, calendar.monthrange(y, m)[1])
+        read = table_reader(kind, "藤沢市", "神奈川県", as_of=as_of)
+        files.append((urljoin(page, href), page, require_facilities(read, kind)))
+    return files
+
+
+def reiwa_month_end(text: str) -> date | None:
+    if match := re.search(r"令和(\d+)年(\d+)月末時点", text):
+        year, month = 2018 + int(match[1]), int(match[2])
+        return date(year, month, calendar.monthrange(year, month)[1])
+    return None
+
+
+def ehime() -> list[tuple[str, str, Reader]]:
+    files = []
+    for number, kind in ((2308, "理容所"), (2309, "美容所"), (2310, "クリーニング所")):
+        page = f"https://www.pref.ehime.jp/opendata-catalog/dataset/{number}.html"
+        # 月別の新規分と、複数年の全件一覧が混在する。
+        candidates = [
+            (as_of, url)
+            for url, _ in page_links(page, r"\.xlsx?$")
+            if (as_of := reiwa_month_end(unquote(url)))
+        ]
+        if not candidates:
+            raise SystemExit(f"{page}: 全件一覧が見つからない")
+        as_of, url = max(candidates)
+        reader = table_reader(kind, "愛媛県", "愛媛県", as_of=as_of, include_address_detail=True)
+        files.append((url, page, reader))
+    return files
+
+
+def kyoto_city() -> list[tuple[str, str, Reader]]:
+    # 更新順のカタログ。新規の一覧が増えると年度末の一覧が次のページに移る。
+    root = "https://data.city.kyoto.lg.jp/dataset/00530/"
+    selected = {}
+    number = 1
+    while True:
+        page = f"{root}?page={number}"
+        links = file_links(page)
+        for url, label in links:
+            if not url.startswith("https://data.city.kyoto.lg.jp/resource/?id="):
+                continue
+            as_of = reiwa_month_end(label)
+            if not as_of or "Excel" not in label or "新規" in label:
+                continue
+            for kind in KINDS.values():
+                if label.startswith(kind):
+                    reader = table_reader(kind, "京都市", "京都府", "京都市", as_of=as_of)
+                    selected.setdefault(kind, (url, page, reader))
+        if len(selected) == len(KINDS):
+            return list(selected.values())
+        number += 1
+        if not any(url == f"{root}?page={number}" for url, _ in links):
+            raise SystemExit("京都市: 全件一覧の Excel がそろわない")
+
+
+def fetch_kyoto_file(url: str, path: Path) -> dict:
+    """京都市は GET で詳細ページを開き、フォームのファイル名を POST して取得する。"""
+    html = fetch(url, user_agent=USER_AGENT).decode()
+    match = re.search(r'name="upload_file"[^>]*value="([^"]+\.xlsx)"', html)
+    if not match:
+        raise SystemExit(f"{url}: ダウンロードするファイル名が無い")
+    data = urlencode({"upload_file": unescape(match[1]), "upload_url": "", "download": "Download"})
+    req = Request(url, data=data.encode(), headers={"User-Agent": USER_AGENT})
+    body, headers = request(req, lambda response: (response.read(), response.headers), timeout=120)
+    path.write_bytes(body)
+    return {
+        "url": url,
+        "sha256": hashlib.sha256(body).hexdigest(),
+        "bytes": len(body),
+        "media_type": headers.get_content_type(),
+        "retrieved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "etag": headers.get("ETag"),
+        "last_modified": headers.get("Last-Modified"),
+    }
+
+
+def shimane_registers(matsue: bool) -> list[tuple[str, str, Reader]]:
+    # 松江市は業種別、県は月別のデータセット。いずれも更新順に並ぶ。
+    root = "https://shimane-opendata.jp/datasets"
+    if matsue:
+        pages = [f"{root}/{number}" for number in (1254, 898, 899)]
+    else:
+        search = f"{root}?keyword={quote('生活衛生営業施設一覧')}"
+        pages = [url for url, text in file_links(search)
+                 if url.startswith(root + "/") and "【島根県】生活衛生営業施設一覧" in text][:1]
+    city = "松江市" if matsue else None
+    found = {}
+    for page in pages:
+        for detail, label in file_links(page):
+            if "/resources/" not in detail or "新規" in label:
+                continue
+            for kind in KINDS.values():
+                if kind in found or f"{kind}一覧" not in label:
+                    continue
+                [(url, _)] = page_links(detail, r"/resource_download/\d+$")
+                found[kind] = (url, detail, table_reader(kind, city or "島根県", "島根県", city))
+    if len(found) != len(KINDS):
+        raise SystemExit(f"{city or '島根県'}: 全件一覧がそろわない")
+    return list(found.values())
+
+
+def kochi_city() -> list[tuple[str, str, Reader]]:
+    # 追加情報にも全件と同じ「一覧（…現在）」というリンク名が使われる。
+    page = "https://www.city.kochi.kochi.jp/soshiki/36/opendata.html"
+    html = fetch(page, user_agent=USER_AGENT).decode()
+    full, marker, _ = html.partition("【全件情報")
+    if not marker:
+        raise SystemExit("高知市: 全件情報の区切りが無い")
+    files = []
+    for kind in ("理容所", "美容所"):
+        [(href, label)] = re.findall(rf'<a href="([^"]+\.xlsx)">{kind}一覧([^<]*)', full)
+        reader = table_reader(kind, "高知市", "高知県", "高知市", as_of=to_date(label), include_address_detail=True)
+        files.append((urljoin(page, href), page, reader))
+    return files
+
+
+def minato() -> list[tuple[str, str, Reader]]:
+    files = []
+    for package, kind in (("riyou", "理容"), ("biyou", "美容"), ("cleaning", "クリーニング")):
+        page = f"https://opendata.city.minato.tokyo.jp/dataset/{package}"
+        # 同じページにある _shinki・_haishi は年度ごとの差分
+        files.extend(linked_files(
+            page, {kind: rf"/download/{package}\.csv$"}, "港区", "東京都", "港区",
+            include_address_detail=True,
+        ))
+    return files
+
+
+def ward_registers(ward: str, page: str, patterns: dict[str | None, str]):
+    return lambda: linked_files(
+        page, patterns, ward, "東京都", ward, area_code="03", include_address_detail=True
+    )
+
+
 SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]] = {
     # id: (公開した自治体, ライセンス, 取得するファイルの一覧)
     "nagano": ("長野県", "CC-BY-4.0", nagano),
@@ -826,6 +1056,245 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
             city="鹿角市",
         ),
     ),
+    "hokkaido_chitose": (
+        "北海道", "Hokkaido-Attribution",
+        hokkaido("千歳保健所", "https://www.ishikari.pref.hokkaido.lg.jp/hk/cth/sisetujyouhou.html"),
+    ),
+    "hokkaido_esashi": (
+        "北海道", "CC-BY-4.0",
+        hokkaido("江差保健所", "https://www.hiyama.pref.hokkaido.lg.jp/hk/hgc/eisei/dog/eigyou.html"),
+    ),
+    "hokkaido_kutchan": (
+        "北海道", "CC-BY-4.0",
+        hokkaido("倶知安保健所", "https://www.shiribeshi.pref.hokkaido.lg.jp/hk/hgc/sisetuitiran.html"),
+    ),
+    "hokkaido_iwanai": (
+        "北海道", "Hokkaido-Attribution",
+        hokkaido("岩内保健所", "https://www.shiribeshi.pref.hokkaido.lg.jp/hk/ith/iwanaisisetu.html"),
+    ),
+    "hokkaido_fukagawa": (
+        "北海道", "CC-BY-4.0",
+        hokkaido("深川保健所", "https://www.sorachi.pref.hokkaido.lg.jp/hk/fth/shisetsuichiran.html"),
+    ),
+    "hokkaido_rumoi": (
+        "北海道", "CC-BY-4.0",
+        hokkaido("留萌保健所", "https://www.rumoi.pref.hokkaido.lg.jp/hk/hgc/seikatsueiseisisetsuichiran.html"),
+    ),
+    "hokkaido_wakkanai": (
+        "北海道", "CC-BY-4.0",
+        hokkaido("稚内保健所", "https://www.souya.pref.hokkaido.lg.jp/hk/hgc/kankyou/shisetsu.html"),
+    ),
+    "hokkaido_shizunai": (
+        "北海道", "CC-BY-4.0",
+        hokkaido("静内保健所", "https://www.hidaka.pref.hokkaido.lg.jp/hk/sth/shisetsuichiran.html"),
+    ),
+    "hokkaido_nemuro": (
+        "北海道", "CC-BY-4.0",
+        hokkaido("根室保健所", "https://www.nemuro.pref.hokkaido.lg.jp/hk/hgc/topmenu9.html"),
+    ),
+    "hokkaido_nakashibetsu": (
+        "北海道", "CC-BY-4.0",
+        hokkaido("中標津保健所", "https://www.nemuro.pref.hokkaido.lg.jp/hk/nth/kyokaichiran.html"),
+    ),
+    "sapporo_city": (
+        "札幌市", "CC-BY-4.0",
+        lambda: linked_files(
+            "https://ckan.pf-sapporo.jp/dataset/sapporo_environmental_hygiene_services",
+            {"理容": "-riyo-", "美容": "-biyo-", "クリーニング": "-cleaning-"},
+            "札幌市", "北海道", include_address_detail=True,
+        ),
+    ),
+    "morioka_city": (
+        "盛岡市", "CC-BY-4.0",
+        lambda: linked_files(
+            "https://www.city.morioka.iwate.jp/kenko_fukushi/hokenjo/shokuhineisei/seikatsueisei/1034998.html",
+            {"理容": "_riyou_", "美容": "_biyou_", "クリーニング": "_cleaning_"},
+            "盛岡市", "岩手県",
+        ),
+    ),
+    "akita_city": (
+        "秋田市", "CC-BY-4.0",
+        lambda: linked_files(
+            "https://www.city.akita.lg.jp/kurashi/kenko/1005367/1012953/1027245.html",
+            {"理容": "理容師法", "美容": "美容師法"},
+            "秋田市", "秋田県",
+        ),
+    ),
+    "fukushima_city": (
+        "福島市", "CC-BY-2.1-JP",
+        lambda: linked_files(
+            "https://www.city.fukushima.fukushima.jp/soshiki/2/1005/1/1/5/1_1/index.html",
+            {"理容": "nendomatsuriyou", "美容": "nendomatsubiyou", "クリーニング": "nendomatsucleaning"},
+            "福島市", "福島県", "福島市",
+        ),
+    ),
+    "iwaki_city": (
+        "いわき市", "CC-BY-4.0",
+        lambda: linked_files(
+            "https://www.city.iwaki.lg.jp/www/contents/1780984436063/index.html",
+            {None: "ribiyoujo_ichiran"},
+            "いわき市", "福島県", include_address_detail=True,
+        ),
+    ),
+    "mito_city": (
+        "水戸市", "CC-BY-4.0",
+        lambda: linked_files(
+            "https://www.city.mito.lg.jp/site/opendata-portal/117495.html",
+            [
+                ("理容", "施設一覧（理容所）"),
+                ("美容", "施設一覧（美容所）"),
+                ("クリーニング", "クリーニング所・一般"),
+                ("クリーニング", "クリーニング所・取次店"),
+            ],
+            "水戸市", "茨城県",
+        ),
+    ),
+    "utsunomiya_city": (
+        "宇都宮市", "CC-BY",
+        lambda: [
+            item
+            for package, kind in (("riyoujoichiran", "理容"), ("ubiyouzyo", "美容"))
+            for item in linked_files(
+                f"https://catalog.city.utsunomiya.tochigi.jp/dataset/{package}",
+                {kind: r"/download/.*\.csv$"}, "宇都宮市", "栃木県",
+            )
+        ],
+    ),
+    "hachioji_city": (
+        "八王子市", "CC-BY",
+        lambda: linked_files(
+            "https://www.city.hachioji.tokyo.jp/kurashi/hoken/007/018/003/p035140.html",
+            {None: "現在営業中環境衛生施設"},
+            "八王子市", "東京都",
+        ),
+    ),
+    "kawasaki_city": (
+        "川崎市", "CC-BY-4.0",
+        lambda: linked_files(
+            "https://www.city.kawasaki.jp/350/page/0000120745.html",
+            {"理容": "理容所一覧", "美容": "美容所一覧", "クリーニング": "クリーニング所一覧"},
+            "川崎市", "神奈川県", "川崎市", include_address_detail=True,
+        ),
+    ),
+    "fujisawa_city": ("藤沢市", "CC-BY-4.0", fujisawa),
+    "toyama_city": (
+        "富山市", "CC-BY",
+        lambda: [
+            item
+            for code, kind in (("02", "理容"), ("03", "美容"), ("06", "クリーニング"))
+            for item in linked_files(
+                f"https://opdt.city.toyama.lg.jp/dataset/seikatsu-eisei{code}",
+                {kind: r"/download/.*\.xlsx$"}, "富山市", "富山県",
+            )
+        ],
+    ),
+    "nagano_city": (
+        "長野市", "CC-BY-4.0",
+        lambda: linked_files(
+            "https://www.city.nagano.nagano.jp/n023500/contents/p004876.html",
+            {"理容": "_riyoujyo_", "美容": "_biyoujyo_", "クリーニング": "_kuriningu_"},
+            "長野市", "長野県",
+        ),
+    ),
+    "kyoto_city": ("京都市", "CC-BY-4.0", kyoto_city),
+    "suita": (
+        "吹田市", "CC-BY-4.0",
+        lambda: linked_files(
+            "https://www.city.suita.osaka.jp/shisei/1018811/1017120/1017164/1017170.html",
+            {k: f"{k}所確認施設一覧" for k in KINDS}, "吹田市", "大阪府", "吹田市",
+        ),
+    ),
+    "hyogo": (
+        "兵庫県", "CC-BY-2.1-JP",
+        lambda: linked_files(
+            "https://web.pref.hyogo.lg.jp/kf14/kankyoueigyoushisetsu_list.html",
+            {"理容": "_barbershop_all", "美容": "_beauty_salon_all", "クリーニング": "_cleaningbusiness_all"},
+            "兵庫県", "兵庫県",
+        ),
+    ),
+    "kobe": (
+        "神戸市", "CC-BY",
+        lambda: linked_files(
+            "https://catalog.city.kobe.lg.jp/dataset/6359-7-2-0-3-1d5b2e5dd4d08682-13735f433d37638d",
+            {"理容": r"_riyousho\.csv", "美容": r"_biyousho\.csv", "クリーニング": r"_cleaning\.csv"},
+            "神戸市", "兵庫県", "神戸市", include_address_detail=True,
+        ),
+    ),
+    "nara_city": (
+        "奈良市", "CC-BY-2.1-JP",
+        lambda: linked_files(
+            "https://www.city.nara.lg.jp/soshiki/97/9688.html",
+            {k: f"{k}所検査確認施設一覧.*CSV" for k in KINDS}, "奈良市", "奈良県", "奈良市",
+        ),
+    ),
+    "shimane": ("島根県", "CC-BY", lambda: shimane_registers(False)),
+    "matsue": ("松江市", "PDL-1.0", lambda: shimane_registers(True)),
+    "fukuyama": (
+        "福山市", "CC-BY",
+        lambda: linked_files(
+            "https://data.city.fukuyama.hiroshima.jp/dataset/licensed_env",
+            {None: r"riyoushobiyousho\.csv", "クリーニング": r"kuri-ninngu\.csv"},
+            "福山市", "広島県", "福山市",
+        ),
+    ),
+    "ehime": ("愛媛県", "CC-BY-4.0", ehime),
+    "matsuyama": (
+        "松山市", "CC-BY-4.0",
+        lambda: [
+            file for kind, slug in (("理容", "riyousho"), ("美容", "biyousho"), ("クリーニング", "cleaning"))
+            for file in linked_files(
+                f"https://www.city.matsuyama.ehime.jp/shisei/opendata/metadata/{slug}zensisetu.html",
+                {kind: r"\.zen\.xls"}, "松山市", "愛媛県", "松山市", include_address_detail=True,
+            )
+        ],
+    ),
+    "kochi_city": ("高知市", "CC-BY-4.0", kochi_city),
+    "minato": ("港区", "CC-BY-4.0", minato),
+    "taito": (
+        "台東区",
+        "CC-BY-4.0",
+        ward_registers(
+            "台東区",
+            "https://www.city.taito.lg.jp/kenchiku/jutaku/eisei/shisetsuichiran.html",
+            {"理容": r"riyou_all\.csv", "美容": r"biyou_all\.csv", "クリーニング": r"cleaning_all\.csv"},
+        ),
+    ),
+    "shinagawa": (
+        "品川区",
+        "CC-BY-4.0",
+        ward_registers(
+            "品川区",
+            "https://www.city.shinagawa.tokyo.jp/kenko/eisei/1003133/1010002.html",
+            {kind: f"{name}一覧" for kind, name in KINDS.items()},
+        ),
+    ),
+    "setagaya": (
+        "世田谷区",
+        "CC-BY-4.0",
+        ward_registers(
+            "世田谷区",
+            "https://www.city.setagaya.lg.jp/02245/3224.html",
+            {"理容": "理容所一覧", "美容": "美容所一覧", "クリーニング": "クリーニング一覧"},
+        ),
+    ),
+    "nakano": (
+        "中野区",
+        "CC-BY-4.0",
+        ward_registers(
+            "中野区",
+            "https://www2.wagmap.jp/nakanodatamap/OpenDataDetail?lid=5000793&mids=44",
+            {None: "環境衛生施設【csv】"},
+        ),
+    ),
+    "edogawa": (
+        "江戸川区",
+        "CC-BY-2.1-JP",
+        ward_registers(
+            "江戸川区",
+            "https://www.city.edogawa.tokyo.jp/e055/kenko/eisei/kankyo/open_data.html",
+            {kind: f"{name}施設一覧" for kind, name in KINDS.items()},
+        ),
+    ),
 }
 
 
@@ -839,9 +1308,15 @@ def download_lists() -> None:
                 raise SystemExit(f"{source_id}: 一覧のファイルが見つからない")
             count = 0
             for i, (url, page, reader) in enumerate(listed):
-                path = Path(tmp) / f"{source_id}_{i}{Path(urlsplit(url).path).suffix.lower()}"
+                suffix = Path(urlsplit(url).path).suffix.lower()
+                if source_id in ("kyoto_city", "shimane", "matsue"):
+                    suffix = ".xlsx"
+                path = Path(tmp) / f"{source_id}_{i}{suffix}"
                 tables.pace_bodik(url)
-                source = fetch_file(url, path, user_agent=USER_AGENT, timeout=120)
+                if source_id == "kyoto_city":
+                    source = fetch_kyoto_file(url, path)
+                else:
+                    source = fetch_file(url, path, user_agent=USER_AGENT, timeout=120)
                 sources.append(
                     {
                         **source,

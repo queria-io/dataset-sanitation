@@ -22,6 +22,12 @@ from shared.fetch import fetch
 # 出力の列ごとに、配布元が使う見出しの名前（完全一致、空白を除いて比べる）
 HEADERS = {
     "name": (
+        "①営業所名称",
+        "クリーニング名称",
+        "店名",
+        "名称",
+        "営業所名",
+        "施設名",
         "施設名称",
         "施設名称１",
         "営業所名称",
@@ -36,8 +42,18 @@ HEADERS = {
         "取次所の名称",
         "クリーニングの所名称",
     ),
-    "name_detail": ("施設名称２（営業所名）",),
+    "name_detail": ("①営業所名称２", "施設名称２（営業所名）"),
     "address": (
+        "②営業所所在地",
+        "理容所所在地",
+        "美容所所在地",
+        "クリーニング所在地",
+        "営業所所在地（移動理容所は営業区域と車両保管場所）",
+        "営業所所在地（移動美容所は営業区域と車両保管場所）",
+        "営業所所在地（移動理容所にあっては営業区域及び車両保管場所）",
+        "営業所所在地（移動美容所にあっては営業区域及び車両保管場所）",
+        "施設所在地１",
+        "施設住所名称",
         "施設所在地",
         "施設_所在地",
         "施設住所",
@@ -46,8 +62,13 @@ HEADERS = {
         "営業所所在地",
         "営業所所在地1",
     ),
-    "address_detail": ("営業所所在地2", "営業所所在地２"),
+    "address_detail": ("施設方書", "ビル名", "施設所在地２", "方書（所在地）", "施設ﾋﾞﾙ名", "営業所所在地2", "営業所所在地２"),
     "phone": (
+        "TEL1",
+        "施設_TEL",
+        "⑦営業所電話番号",
+        "ＴＥＬ１（公開用）",
+        "施設電話",
         "施設電話番号",
         "施設_電話番号",
         "電話番号",
@@ -57,6 +78,11 @@ HEADERS = {
         "営業所電話番号",
     ),
     "confirmed_date": (
+        "⑤許可年月日",
+        "許可交付日",
+        "許可年月日",
+        "許可決裁年月日",
+        "許可（確認）日",
         "確認年月日",
         "確認日",
         "検査確認日",
@@ -68,6 +94,10 @@ HEADERS = {
         "許可（登録）日",
     ),
     "permit_number": (
+        "検査確認番号",
+        "⑥許可番号",
+        "検査確認済証",
+        "許可（確認）番号",
         "確認番号",
         "指令番号",
         "許可番号",
@@ -79,6 +109,17 @@ HEADERS = {
         "許可（登録）番号",
     ),
     "business_form": (
+        "施設（種別）",
+        "施設_種別_等",
+        "施設種別",
+        "③営業の種類２",
+        "クリーニング所又は取次所の別",
+        "クリーニング種別",
+        "クリーニング種別１",
+        "営業区分",
+        "業種区分",
+        "種目",
+        "業務種別",
         "クリーニング所形態",
         "種別",
         "区分",
@@ -87,7 +128,7 @@ HEADERS = {
         "詳細業種",
         "営業の種別",
     ),
-    "industry": ("業種",),
+    "industry": ("種類", "業種"),
 }
 EXCEL_EPOCH = date(1899, 12, 30)
 NOT_FULL = re.compile(r"(新規|廃止|廃業|承継|変更)(施設|届出|開設|許可|一覧|（|】)")
@@ -118,11 +159,13 @@ def csv_rows(path: Path | ZipPath) -> Iterator[list]:
         yield row
 
 
-def excel_rows(path: Path) -> Iterator[list]:
+def excel_rows(path: Path, sheet_name: str | None = None) -> Iterator[list]:
     if path.suffix == ".xls":
         workbook = xlrd.open_workbook(path, on_demand=True)
         try:
             for sheet in workbook.sheets():
+                if sheet_name and sheet.name != sheet_name:
+                    continue
                 for index in range(sheet.nrows):
                     yield [
                         int(value) if isinstance(value, float) and value.is_integer() else value
@@ -134,15 +177,17 @@ def excel_rows(path: Path) -> Iterator[list]:
     workbook = openpyxl.load_workbook(path, read_only=True, data_only=True)
     try:
         for sheet in workbook.worksheets:
+            if sheet_name and sheet.title != sheet_name:
+                continue
             yield from (list(r) for r in sheet.iter_rows(values_only=True))
     finally:
         workbook.close()
 
 
-def records(path: Path | ZipPath) -> Iterator[dict]:
+def records(path: Path | ZipPath, sheet_name: str | None = None) -> Iterator[dict]:
     """見出しの名前を出力の列名に置き換えた dict を返す。見出しの無いシート・ファイルは何も返さない"""
     rows = (
-        excel_rows(path)
+        excel_rows(path, sheet_name)
         if isinstance(path, Path) and path.suffix in (".xls", ".xlsx", ".xlsm")
         else csv_rows(path)
     )

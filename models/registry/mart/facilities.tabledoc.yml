@@ -4,7 +4,7 @@ title:
   en: Barbershops, beauty salons, cleaning facilities, and lodging facilities
 description:
   ja: |-
-    都道府県・市が公開する理容所・美容所・クリーニング所・旅館業の施設の一覧です。1 行が配布元の一覧の 1 行です。
+    都道府県・市区が公開する理容所・美容所・クリーニング所・旅館業の施設の一覧です。1 行が配布元の一覧の 1 行です。
 
     - 配布元ごとに、取得した時点で最新の全件一覧を読み込みます。as_of_date は、その一覧の基準日です
     - 開設者の氏名・住所は収録しません。前橋市では、事業者の希望で公開一覧に載らない施設があります
@@ -12,7 +12,7 @@ description:
     - 所在地は配布元の書き方のままです。配布元が省略した都道府県名を先頭に補い、一部の配布元では市区名も補っています。合併前の町村名のままの行や、市町村名が抜けた行（大分県）もあります
     - 緯度経度と市区町村コードは、所在地から Queria の geocoder（https://geocoder.queria.io）で求めた値です
   en: |-
-    Lists of barbershops, beauty salons, cleaning facilities, and lodging facilities published by prefectures and cities. Each row is one row of a publisher's list.
+    Lists of barbershops, beauty salons, cleaning facilities, and lodging facilities published by prefectures, cities and wards. Each row is one row of a publisher's list.
 
     - For each publisher, the latest full list at the time of retrieval is read. as_of_date is the reference date of that list.
     - Names and addresses of operators are not included. In Maebashi, some facilities do not appear in the public list at the operator's request.
@@ -20,7 +20,54 @@ description:
     - Addresses are as written by the publisher, with the prefecture name prepended when the publisher omitted it, and, for some publishers, the city or ward name as well. Some rows still use pre-merger town or village names, and some rows lack the municipality name (Oita Prefecture).
     - Latitude, longitude, and the municipality code are derived from the address with the Queria geocoder (https://geocoder.queria.io).
 primary_key: [source_url, source_row]
-sources: [nagano, gifu, yokohama, bodik, hamamatsu, nagoya_city, kumamoto_city, osaka_city_lodging]
+sources:
+  - nagano
+  - gifu
+  - yokohama
+  - bodik
+  - hamamatsu
+  - nagoya_city
+  - kumamoto_city
+  - osaka_city_lodging
+  - hokkaido_chitose
+  - hokkaido_esashi
+  - hokkaido_kutchan
+  - hokkaido_iwanai
+  - hokkaido_fukagawa
+  - hokkaido_rumoi
+  - hokkaido_wakkanai
+  - hokkaido_shizunai
+  - hokkaido_nemuro
+  - hokkaido_nakashibetsu
+  - sapporo_city
+  - morioka_city
+  - akita_city
+  - fukushima_city
+  - iwaki_city
+  - mito_city
+  - utsunomiya_city
+  - hachioji_city
+  - kawasaki_city
+  - fujisawa_city
+  - toyama_city
+  - nagano_city
+  - kyoto_city
+  - suita
+  - hyogo
+  - kobe
+  - nara_city
+  - shimane
+  - matsue
+  - fukuyama
+  - ehime
+  - matsuyama
+  - kochi_city
+  - minato
+  - taito
+  - shinagawa
+  - setagaya
+  - nakano
+  - edogawa
 columns:
   - name: source_id
     title: 配布元の ID
@@ -43,7 +90,7 @@ columns:
     title: 所在地
   - name: phone
     title: 電話番号
-    description: 配布元が書いているときだけ入る。市外局番の無い番号には、横浜市は 045・四日市市は 059・目黒区は 03 を足した
+    description: 配布元が書いているときだけ入る。市外局番の無い番号には、横浜市は 045・四日市市は 059・目黒区・台東区・品川区・世田谷区・中野区・江戸川区は 03 を足した
   - name: latitude
     title: 緯度
     description: 所在地から Queria の geocoder で求めた代表点（建物の位置ではない）。照合できなければ NULL
@@ -67,13 +114,14 @@ columns:
     description: 管轄の保健所か自治体
   - name: as_of_date
     title: 一覧の基準日
+    description: 一覧の基準日を特定できない場合は NULL
   - name: license_id
     title: ライセンス
     description: 配布元のライセンス
     dimension: categorical
   - name: source_url
     title: 出典の URL
-    description: 取得したファイルの URL
+    description: 取得したファイルの URL。京都市は詳細ページのフォームからダウンロードする
   - name: source_page_url
     title: 掲載ページの URL
   - name: source_sha256

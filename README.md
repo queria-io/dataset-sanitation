@@ -1,6 +1,6 @@
 # 理容所・美容所・クリーニング所・旅館業の施設の一覧
 
-都道府県・市が公開する理容所・美容所・クリーニング所・旅館業の施設の一覧を、SQL で検索できる 1 つのテーブルにそろえたデータセットです。施設名・所在地・電話番号・確認年月日を収録し、毎月取り直します。
+都道府県・市区が公開する理容所・美容所・クリーニング所・旅館業の施設の一覧を、SQL で検索できる 1 つのテーブルにそろえたデータセットです。施設名・所在地・電話番号・確認年月日を収録し、毎月取り直します。
 
 ## 出典と利用条件
 
@@ -21,9 +21,50 @@
 | [名古屋市 美容所一覧](https://www.city.nagoya.jp/kenkofukushi/eisei/1014926/1015506/1015507.html) | 名古屋市 | 美容所 | CC BY 4.0 |
 | [熊本市オープンデータ](https://www.city.kumamoto.jp/dynamic/opendata/pub/default.aspx?c_id=38) | 熊本市 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
 | [大阪市 旅館業施設一覧](https://www.city.osaka.lg.jp/kenko/page/0000382418.html) | 大阪市 | 旅館（旅館・ホテル営業・簡易宿所営業・下宿営業） | CC BY 4.0 |
+| [北海道（千歳保健所）](https://www.ishikari.pref.hokkaido.lg.jp/hk/cth/sisetujyouhou.html) | 千歳保健所管内 | 理容所・美容所・クリーニング所 | 出所明示 |
+| [北海道（江差保健所）](https://www.hiyama.pref.hokkaido.lg.jp/hk/hgc/eisei/dog/eigyou.html) | 江差保健所管内 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [北海道（倶知安保健所）](https://www.shiribeshi.pref.hokkaido.lg.jp/hk/hgc/sisetuitiran.html) | 倶知安保健所管内 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [北海道（岩内保健所）](https://www.shiribeshi.pref.hokkaido.lg.jp/hk/ith/iwanaisisetu.html) | 岩内保健所管内 | 理容所・美容所・クリーニング所 | 出所明示 |
+| [北海道（深川保健所）](https://www.sorachi.pref.hokkaido.lg.jp/hk/fth/shisetsuichiran.html) | 深川保健所管内 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [北海道（留萌保健所）](https://www.rumoi.pref.hokkaido.lg.jp/hk/hgc/seikatsueiseisisetsuichiran.html) | 留萌保健所管内 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [北海道（稚内保健所）](https://www.souya.pref.hokkaido.lg.jp/hk/hgc/kankyou/shisetsu.html) | 稚内保健所管内 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [北海道（静内保健所）](https://www.hidaka.pref.hokkaido.lg.jp/hk/sth/shisetsuichiran.html) | 静内保健所管内 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [北海道（根室保健所）](https://www.nemuro.pref.hokkaido.lg.jp/hk/hgc/topmenu9.html) | 根室保健所管内 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [北海道（中標津保健所）](https://www.nemuro.pref.hokkaido.lg.jp/hk/nth/kyokaichiran.html) | 中標津保健所管内 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [札幌市](https://ckan.pf-sapporo.jp/dataset/sapporo_environmental_hygiene_services) | 札幌市 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [盛岡市](https://www.city.morioka.iwate.jp/kenko_fukushi/hokenjo/shokuhineisei/seikatsueisei/1034998.html) | 盛岡市 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [秋田市](https://www.city.akita.lg.jp/kurashi/kenko/1005367/1012953/1027245.html) | 秋田市 | 理容所・美容所 | CC BY 4.0 |
+| [福島市](https://www.city.fukushima.fukushima.jp/soshiki/2/1005/1/1/5/1_1/index.html) | 福島市 | 理容所・美容所・クリーニング所 | CC BY 2.1 日本 |
+| [いわき市](https://www.city.iwaki.lg.jp/www/contents/1780984436063/index.html) | いわき市 | 理容所・美容所 | CC BY 4.0 |
+| [水戸市](https://www.city.mito.lg.jp/site/opendata-portal/117495.html) | 水戸市 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| 宇都宮市 | 宇都宮市 | [理容所](https://catalog.city.utsunomiya.tochigi.jp/dataset/riyoujoichiran)・[美容所](https://catalog.city.utsunomiya.tochigi.jp/dataset/ubiyouzyo) | CC BY |
+| [八王子市](https://www.city.hachioji.tokyo.jp/kurashi/hoken/007/018/003/p035140.html) | 八王子市 | 理容所・美容所・クリーニング所 | CC BY |
+| [川崎市](https://www.city.kawasaki.jp/350/page/0000120745.html) | 川崎市 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [藤沢市](https://www.city.fujisawa.kanagawa.jp/seiei/kankyouopendate.html) | 藤沢市 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| 富山市 | 富山市 | [理容所](https://opdt.city.toyama.lg.jp/dataset/seikatsu-eisei02)・[美容所](https://opdt.city.toyama.lg.jp/dataset/seikatsu-eisei03)・[クリーニング所](https://opdt.city.toyama.lg.jp/dataset/seikatsu-eisei06) | CC BY |
+| [長野市](https://www.city.nagano.nagano.jp/n023500/contents/p004876.html) | 長野市 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [京都市](https://data.city.kyoto.lg.jp/dataset/00530/?page=1) | 京都市 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [吹田市](https://www.city.suita.osaka.jp/shisei/1018811/1017120/1017164/1017170.html) | 吹田市 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [兵庫県](https://web.pref.hyogo.lg.jp/kf14/kankyoueigyoushisetsu_list.html) | 兵庫県（神戸・姫路・尼崎・明石・西宮の各市を除く） | 理容所・美容所・クリーニング所 | CC BY 2.1 日本 |
+| [神戸市](https://catalog.city.kobe.lg.jp/dataset/6359-7-2-0-3-1d5b2e5dd4d08682-13735f433d37638d) | 神戸市 | 理容所・美容所・クリーニング所 | CC BY |
+| [奈良市](https://www.city.nara.lg.jp/soshiki/97/9688.html) | 奈良市 | 理容所・美容所・クリーニング所 | CC BY 2.1 日本 |
+| 島根県 | 島根県（松江市を除く） | [理容所](https://shimane-opendata.jp/resources/77086)・[美容所](https://shimane-opendata.jp/resources/77087)・[クリーニング所](https://shimane-opendata.jp/resources/77088) | CC BY |
+| 松江市 | 松江市 | [理容所](https://shimane-opendata.jp/resources/77175)・[美容所](https://shimane-opendata.jp/resources/77176)・[クリーニング所](https://shimane-opendata.jp/resources/77177) | [公共データ利用規約第1.0版](https://www.digital.go.jp/resources/open_data/public_data_license_v1.0) |
+| [福山市](https://data.city.fukuyama.hiroshima.jp/dataset/licensed_env) | 福山市 | 理容所・美容所・クリーニング所 | CC BY |
+| 愛媛県 | 愛媛県（松山市を除く） | [理容所](https://www.pref.ehime.jp/opendata-catalog/dataset/2308.html)・[美容所](https://www.pref.ehime.jp/opendata-catalog/dataset/2309.html)・[クリーニング所](https://www.pref.ehime.jp/opendata-catalog/dataset/2310.html) | CC BY 4.0 |
+| 松山市 | 松山市 | [理容所](https://www.city.matsuyama.ehime.jp/shisei/opendata/metadata/riyoushozensisetu.html)・[美容所](https://www.city.matsuyama.ehime.jp/shisei/opendata/metadata/biyoushozensisetu.html)・[クリーニング所](https://www.city.matsuyama.ehime.jp/shisei/opendata/metadata/cleaningzensisetu.html) | CC BY 4.0 |
+| [高知市](https://www.city.kochi.kochi.jp/soshiki/36/opendata.html) | 高知市 | 理容所・美容所 | CC BY 4.0 |
+| 港区 | 港区 | [理容所](https://opendata.city.minato.tokyo.jp/dataset/riyou)・[美容所](https://opendata.city.minato.tokyo.jp/dataset/biyou)・[クリーニング所](https://opendata.city.minato.tokyo.jp/dataset/cleaning) | [CC BY 4.0 互換](https://opendata.city.minato.tokyo.jp/about) |
+| [台東区](https://www.city.taito.lg.jp/kenchiku/jutaku/eisei/shisetsuichiran.html) | 台東区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [品川区](https://www.city.shinagawa.tokyo.jp/kenko/eisei/1003133/1010002.html) | 品川区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [世田谷区](https://www.city.setagaya.lg.jp/02245/3224.html) | 世田谷区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [中野区](https://www2.wagmap.jp/nakanodatamap/OpenDataDetail?lid=5000793&mids=44) | 中野区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [江戸川区](https://www.city.edogawa.tokyo.jp/e055/kenko/eisei/kankyo/open_data.html) | 江戸川区 | 理容所・美容所・クリーニング所 | CC BY 2.1 日本 |
 
 - 使うときは、行の `publisher` と `source_url` を出典として表示し、加工したことを明記してください
 - 開設者・営業者の氏名・住所は収録しません。横須賀市の収録項目はカタログの公開説明に合わせ、営業所電話番号は収録対象から外しています
+- 北海道は道立10保健所の管内を収録します。千歳・岩内保健所は掲載ページの出所明示条件を `Hokkaido-Attribution` としています
+- 配布元によっては無店舗や移動施設を含みます。盛岡市のクリーニング所等は種別から無店舗を区別できません
 - BODIK の一覧は、自治体ごとのパッケージから新規・廃止などの差分を除いた最新の全件一覧を読みます
 - 熊本市は業種ごとに年度末時点の全件一覧を収録します。施設の新規開設や廃止は次の全件一覧に反映されます
 

@@ -5,9 +5,11 @@ title:
   en: Lists of Barbershops, Beauty Salons, Cleaning Facilities and Lodging Facilities
 description:
   ja: |-
-    都道府県・市が公開する理容所・美容所・クリーニング所・旅館業の施設の一覧を、共通の形式に統一したデータセットです。理容所・美容所・クリーニング所は保健所に開設の届出をし使用の確認を受けた施設、旅館業の施設は旅館業法の営業の許可を受けた施設が載ります。施設名・所在地・電話番号・確認年月日を収録し、毎月取得し直します。開設者の氏名は収録しません。
+    都道府県・市区が公開する理容所・美容所・クリーニング所・旅館業の施設の一覧を、共通の形式に統一したデータセットです。理容所・美容所・クリーニング所は保健所に開設の届出をし使用の確認を受けた施設、旅館業の施設は旅館業法の営業の許可を受けた施設が載ります。施設名・所在地・電話番号・確認年月日を収録し、毎月取得し直します。開設者・営業者の氏名と住所は収録しません。
 
-    収録している配布元は、長野県（長野市・松本市を除く）・岐阜県・岐阜市・横浜市と、BODIK オープンデータカタログに一覧を載せている大阪府・三重県・大分県・静岡市・福岡市・寝屋川市・四日市市・大津市・船橋市・目黒区・大分市・長崎市・鹿角市・北九州市・豊田市・横須賀市・豊中市・前橋市、静岡県オープンデータカタログの浜松市、名古屋市、熊本市です。旅館業の施設は大阪市の一覧を収録しています。配布元ごとの出典は各行の publisher・source_url・license_id 列にあります。
+    収録している配布元は、長野県（長野市・松本市を除く）・岐阜県・岐阜市・横浜市と、BODIK オープンデータカタログに一覧を載せている大阪府・三重県・大分県・静岡市・福岡市・寝屋川市・四日市市・大津市・船橋市・目黒区・大分市・長崎市・鹿角市・北九州市・豊田市・横須賀市・豊中市・前橋市、静岡県オープンデータカタログの浜松市、名古屋市、熊本市です。
+
+    北海道の道立10保健所と、札幌市・盛岡市・秋田市・福島市・いわき市・水戸市・宇都宮市・八王子市・川崎市・藤沢市・富山市・長野市・京都市・吹田市・兵庫県・神戸市・奈良市・島根県・松江市・福山市・愛媛県・松山市・高知市・港区・台東区・品川区・世田谷区・中野区・江戸川区の一覧も加工して収録しています。旅館業の施設は大阪市の一覧を収録しています。各行の publisher・source_page_url・source_url・license_id で公開者・掲載ページ・ファイル・利用条件を確認できます。
 
     出典：
     - 長野県 食品・生活衛生課オープンデータ（https://www.pref.nagano.lg.jp/shokusei/kenko/shokuhin/seikatsu/opendata.html、CC BY 4.0）を加工して作成
@@ -19,9 +21,11 @@ description:
     - 熊本市オープンデータ 理容所一覧・美容所一覧・クリーニング所一覧（https://www.city.kumamoto.jp/dynamic/opendata/pub/default.aspx?c_id=38、CC BY 4.0）を加工して作成
     - 大阪市 旅館業施設一覧（https://www.city.osaka.lg.jp/kenko/page/0000382418.html、CC BY 4.0）を加工して作成
   en: |-
-    A dataset that standardizes the lists of barbershops, beauty salons, cleaning facilities and lodging facilities published by prefectures and cities into one format. Barbershops, beauty salons and cleaning facilities are those that notified a health center of their opening and received a confirmation for use; lodging facilities are those licensed under the Hotel Business Act. It holds the facility name, address, phone number and confirmation date, and is retrieved again every month. It does not hold the names of the operators.
+    A dataset that standardizes the lists of barbershops, beauty salons, cleaning facilities and lodging facilities published by prefectures, cities and wards into one format. Barbershops, beauty salons and cleaning facilities are those that notified a health center of their opening and received a confirmation for use; lodging facilities are those licensed under the Hotel Business Act. It holds the facility name, address, phone number and confirmation date, and is retrieved again every month. Operator names and addresses are excluded.
 
-    The distribution sources are Nagano Prefecture (excluding Nagano City and Matsumoto City), Gifu Prefecture, Gifu City and Yokohama City, plus Osaka Prefecture, Mie Prefecture, Oita Prefecture, Shizuoka City, Fukuoka City, Neyagawa City, Yokkaichi City, Otsu City, Funabashi City, Meguro Ward, Oita City, Nagasaki City, Kazuno City, Kitakyushu City, Toyota City, Yokosuka City, Toyonaka City and Maebashi City, which list their data in the BODIK Open Data Catalog, and Hamamatsu City in the Shizuoka Prefecture Open Data Catalog, Nagoya City and Kumamoto City. Lodging facilities come from the Osaka City list. The source of each distribution is in the publisher, source_url and license_id columns of each row.
+    The distribution sources are Nagano Prefecture (excluding Nagano City and Matsumoto City), Gifu Prefecture, Gifu City and Yokohama City, plus Osaka Prefecture, Mie Prefecture, Oita Prefecture, Shizuoka City, Fukuoka City, Neyagawa City, Yokkaichi City, Otsu City, Funabashi City, Meguro Ward, Oita City, Nagasaki City, Kazuno City, Kitakyushu City, Toyota City, Yokosuka City, Toyonaka City and Maebashi City, which list their data in the BODIK Open Data Catalog, and Hamamatsu City in the Shizuoka Prefecture Open Data Catalog, Nagoya City and Kumamoto City.
+
+    We also process lists from ten Hokkaido health centers, the prefectures of Hyogo, Shimane and Ehime, the cities of Sapporo, Morioka, Akita, Fukushima, Iwaki, Mito, Utsunomiya, Hachioji, Kawasaki, Fujisawa, Toyama, Nagano, Kyoto, Suita, Kobe, Nara, Matsue, Fukuyama, Matsuyama and Kochi, and the Tokyo wards of Minato, Taito, Shinagawa, Setagaya, Nakano and Edogawa. Lodging facilities come from the Osaka City list. The source of each distribution is in the publisher, source_page_url, source_url and license_id columns of each row.
 
     Source:
     - Created by processing Nagano Prefecture Food and Living Sanitation Division open data (https://www.pref.nagano.lg.jp/shokusei/kenko/shokuhin/seikatsu/opendata.html, CC BY 4.0)
@@ -55,6 +59,18 @@ licenses:
     attribution_required: true
     commercial_use: true
     share_alike: false
+  - id: Hokkaido-Attribution
+    title: 北海道（千歳・岩内保健所）出所明示
+    url: https://www.pref.hokkaido.lg.jp/kz/dxs/opendata/hokkaido_od_kiyaku.html
+    attribution_required: true
+    commercial_use: true
+    share_alike: false
+  - id: PDL-1.0
+    title: 公共データ利用規約第1.0版
+    url: https://www.digital.go.jp/resources/open_data/public_data_license_v1.0
+    attribution_required: true
+    commercial_use: true
+    share_alike: false
 
 sources:
   - id: nagano
@@ -81,6 +97,123 @@ sources:
   - id: osaka_city_lodging
     title: 大阪市 旅館業施設一覧
     url: https://www.city.osaka.lg.jp/kenko/page/0000382418.html
+  - id: hokkaido_chitose
+    title: 北海道（千歳保健所） 生活衛生施設一覧
+    url: https://www.ishikari.pref.hokkaido.lg.jp/hk/cth/sisetujyouhou.html
+  - id: hokkaido_esashi
+    title: 北海道（江差保健所） 生活衛生施設一覧
+    url: https://www.hiyama.pref.hokkaido.lg.jp/hk/hgc/eisei/dog/eigyou.html
+  - id: hokkaido_kutchan
+    title: 北海道（倶知安保健所） 生活衛生施設一覧
+    url: https://www.shiribeshi.pref.hokkaido.lg.jp/hk/hgc/sisetuitiran.html
+  - id: hokkaido_iwanai
+    title: 北海道（岩内保健所） 生活衛生施設一覧
+    url: https://www.shiribeshi.pref.hokkaido.lg.jp/hk/ith/iwanaisisetu.html
+  - id: hokkaido_fukagawa
+    title: 北海道（深川保健所） 生活衛生施設一覧
+    url: https://www.sorachi.pref.hokkaido.lg.jp/hk/fth/shisetsuichiran.html
+  - id: hokkaido_rumoi
+    title: 北海道（留萌保健所） 生活衛生施設一覧
+    url: https://www.rumoi.pref.hokkaido.lg.jp/hk/hgc/seikatsueiseisisetsuichiran.html
+  - id: hokkaido_wakkanai
+    title: 北海道（稚内保健所） 生活衛生施設一覧
+    url: https://www.souya.pref.hokkaido.lg.jp/hk/hgc/kankyou/shisetsu.html
+  - id: hokkaido_shizunai
+    title: 北海道（静内保健所） 生活衛生施設一覧
+    url: https://www.hidaka.pref.hokkaido.lg.jp/hk/sth/shisetsuichiran.html
+  - id: hokkaido_nemuro
+    title: 北海道（根室保健所） 生活衛生施設一覧
+    url: https://www.nemuro.pref.hokkaido.lg.jp/hk/hgc/topmenu9.html
+  - id: hokkaido_nakashibetsu
+    title: 北海道（中標津保健所） 生活衛生施設一覧
+    url: https://www.nemuro.pref.hokkaido.lg.jp/hk/nth/kyokaichiran.html
+  - id: sapporo_city
+    title: 札幌市 生活衛生施設一覧
+    url: https://ckan.pf-sapporo.jp/dataset/sapporo_environmental_hygiene_services
+  - id: morioka_city
+    title: 盛岡市 生活衛生施設一覧
+    url: https://www.city.morioka.iwate.jp/kenko_fukushi/hokenjo/shokuhineisei/seikatsueisei/1034998.html
+  - id: akita_city
+    title: 秋田市 生活衛生施設一覧
+    url: https://www.city.akita.lg.jp/kurashi/kenko/1005367/1012953/1027245.html
+  - id: fukushima_city
+    title: 福島市 生活衛生施設一覧
+    url: https://www.city.fukushima.fukushima.jp/soshiki/2/1005/1/1/5/1_1/index.html
+  - id: iwaki_city
+    title: いわき市 生活衛生施設一覧
+    url: https://www.city.iwaki.lg.jp/www/contents/1780984436063/index.html
+  - id: mito_city
+    title: 水戸市 生活衛生施設一覧
+    url: https://www.city.mito.lg.jp/site/opendata-portal/117495.html
+  - id: utsunomiya_city
+    title: 宇都宮市 生活衛生施設一覧
+    url: https://catalog.city.utsunomiya.tochigi.jp/dataset/
+  - id: hachioji_city
+    title: 八王子市 生活衛生施設一覧
+    url: https://www.city.hachioji.tokyo.jp/kurashi/hoken/007/018/003/p035140.html
+  - id: kawasaki_city
+    title: 川崎市 生活衛生施設一覧
+    url: https://www.city.kawasaki.jp/350/page/0000120745.html
+  - id: fujisawa_city
+    title: 藤沢市 生活衛生施設一覧
+    url: https://www.city.fujisawa.kanagawa.jp/seiei/kankyouopendate.html
+  - id: toyama_city
+    title: 富山市 生活衛生施設一覧
+    url: https://opdt.city.toyama.lg.jp/dataset/
+  - id: nagano_city
+    title: 長野市 生活衛生施設一覧
+    url: https://www.city.nagano.nagano.jp/n023500/contents/p004876.html
+  - id: kyoto_city
+    title: 京都市 生活衛生施設一覧
+    url: https://data.city.kyoto.lg.jp/dataset/00530/?page=1
+  - id: suita
+    title: 吹田市 生活衛生施設一覧
+    url: https://www.city.suita.osaka.jp/shisei/1018811/1017120/1017164/1017170.html
+  - id: hyogo
+    title: 兵庫県 生活衛生施設一覧
+    url: https://web.pref.hyogo.lg.jp/kf14/kankyoueigyoushisetsu_list.html
+  - id: kobe
+    title: 神戸市 生活衛生施設一覧
+    url: https://catalog.city.kobe.lg.jp/dataset/6359-7-2-0-3-1d5b2e5dd4d08682-13735f433d37638d
+  - id: nara_city
+    title: 奈良市 生活衛生施設一覧
+    url: https://www.city.nara.lg.jp/soshiki/97/9688.html
+  - id: shimane
+    title: 島根県（松江市を除く） 生活衛生施設一覧
+    url: https://shimane-opendata.jp/datasets
+  - id: matsue
+    title: 松江市 生活衛生施設一覧
+    url: https://shimane-opendata.jp/datasets
+  - id: fukuyama
+    title: 福山市 生活衛生施設一覧
+    url: https://data.city.fukuyama.hiroshima.jp/dataset/licensed_env
+  - id: ehime
+    title: 愛媛県（松山市を除く） 生活衛生施設一覧
+    url: https://www.pref.ehime.jp/opendata-catalog/dataset/
+  - id: matsuyama
+    title: 松山市 生活衛生施設一覧
+    url: https://www.city.matsuyama.ehime.jp/shisei/opendata/metadata/
+  - id: kochi_city
+    title: 高知市 生活衛生施設一覧
+    url: https://www.city.kochi.kochi.jp/soshiki/36/opendata.html
+  - id: minato
+    title: 港区 生活衛生施設一覧
+    url: https://opendata.city.minato.tokyo.jp/dataset/
+  - id: taito
+    title: 台東区 生活衛生施設一覧
+    url: https://www.city.taito.lg.jp/kenchiku/jutaku/eisei/shisetsuichiran.html
+  - id: shinagawa
+    title: 品川区 生活衛生施設一覧
+    url: https://www.city.shinagawa.tokyo.jp/kenko/eisei/1003133/1010002.html
+  - id: setagaya
+    title: 世田谷区 生活衛生施設一覧
+    url: https://www.city.setagaya.lg.jp/02245/3224.html
+  - id: nakano
+    title: 中野区 生活衛生施設一覧
+    url: https://www2.wagmap.jp/nakanodatamap/OpenDataDetail?lid=5000793&mids=44
+  - id: edogawa
+    title: 江戸川区 生活衛生施設一覧
+    url: https://www.city.edogawa.tokyo.jp/e055/kenko/eisei/kankyo/open_data.html
 
 contributors:
   - id: nagano
@@ -182,6 +315,126 @@ contributors:
   - id: osaka_city
     title: 大阪市
     url: https://www.city.osaka.lg.jp/
+    roles: [rightsHolder]
+  - id: hokkaido
+    title: 北海道
+    url: https://www.pref.hokkaido.lg.jp/hf/kse/sisetuitiran.html
+    roles: [rightsHolder]
+  - id: sapporo_city
+    title: 札幌市
+    url: https://ckan.pf-sapporo.jp/dataset/sapporo_environmental_hygiene_services
+    roles: [rightsHolder]
+  - id: morioka_city
+    title: 盛岡市
+    url: https://www.city.morioka.iwate.jp/kenko_fukushi/hokenjo/shokuhineisei/seikatsueisei/1034998.html
+    roles: [rightsHolder]
+  - id: akita_city
+    title: 秋田市
+    url: https://www.city.akita.lg.jp/kurashi/kenko/1005367/1012953/1027245.html
+    roles: [rightsHolder]
+  - id: fukushima_city
+    title: 福島市
+    url: https://www.city.fukushima.fukushima.jp/soshiki/2/1005/1/1/5/1_1/index.html
+    roles: [rightsHolder]
+  - id: iwaki_city
+    title: いわき市
+    url: https://www.city.iwaki.lg.jp/www/contents/1780984436063/index.html
+    roles: [rightsHolder]
+  - id: mito_city
+    title: 水戸市
+    url: https://www.city.mito.lg.jp/site/opendata-portal/117495.html
+    roles: [rightsHolder]
+  - id: utsunomiya_city
+    title: 宇都宮市
+    url: https://catalog.city.utsunomiya.tochigi.jp/dataset/
+    roles: [rightsHolder]
+  - id: hachioji_city
+    title: 八王子市
+    url: https://www.city.hachioji.tokyo.jp/kurashi/hoken/007/018/003/p035140.html
+    roles: [rightsHolder]
+  - id: kawasaki_city
+    title: 川崎市
+    url: https://www.city.kawasaki.jp/350/page/0000120745.html
+    roles: [rightsHolder]
+  - id: fujisawa_city
+    title: 藤沢市
+    url: https://www.city.fujisawa.kanagawa.jp/seiei/kankyouopendate.html
+    roles: [rightsHolder]
+  - id: toyama_city
+    title: 富山市
+    url: https://opdt.city.toyama.lg.jp/dataset/
+    roles: [rightsHolder]
+  - id: nagano_city
+    title: 長野市
+    url: https://www.city.nagano.nagano.jp/n023500/contents/p004876.html
+    roles: [rightsHolder]
+  - id: kyoto_city
+    title: 京都市
+    url: https://data.city.kyoto.lg.jp/dataset/00530/?page=1
+    roles: [rightsHolder]
+  - id: suita
+    title: 吹田市
+    url: https://www.city.suita.osaka.jp/shisei/1018811/1017120/1017164/1017170.html
+    roles: [rightsHolder]
+  - id: hyogo
+    title: 兵庫県
+    url: https://web.pref.hyogo.lg.jp/kf14/kankyoueigyoushisetsu_list.html
+    roles: [rightsHolder]
+  - id: kobe
+    title: 神戸市
+    url: https://catalog.city.kobe.lg.jp/dataset/6359-7-2-0-3-1d5b2e5dd4d08682-13735f433d37638d
+    roles: [rightsHolder]
+  - id: nara_city
+    title: 奈良市
+    url: https://www.city.nara.lg.jp/soshiki/97/9688.html
+    roles: [rightsHolder]
+  - id: shimane
+    title: 島根県
+    url: https://shimane-opendata.jp/datasets
+    roles: [rightsHolder]
+  - id: matsue
+    title: 松江市
+    url: https://shimane-opendata.jp/datasets
+    roles: [rightsHolder]
+  - id: fukuyama
+    title: 福山市
+    url: https://data.city.fukuyama.hiroshima.jp/dataset/licensed_env
+    roles: [rightsHolder]
+  - id: ehime
+    title: 愛媛県
+    url: https://www.pref.ehime.jp/opendata-catalog/dataset/
+    roles: [rightsHolder]
+  - id: matsuyama
+    title: 松山市
+    url: https://www.city.matsuyama.ehime.jp/shisei/opendata/metadata/
+    roles: [rightsHolder]
+  - id: kochi_city
+    title: 高知市
+    url: https://www.city.kochi.kochi.jp/soshiki/36/opendata.html
+    roles: [rightsHolder]
+  - id: minato
+    title: 港区
+    url: https://opendata.city.minato.tokyo.jp/dataset/
+    roles: [rightsHolder]
+  - id: taito
+    title: 台東区
+    url: https://www.city.taito.lg.jp/kenchiku/jutaku/eisei/shisetsuichiran.html
+    roles: [rightsHolder]
+  - id: shinagawa
+    title: 品川区
+    url: https://www.city.shinagawa.tokyo.jp/kenko/eisei/1003133/1010002.html
+    roles: [rightsHolder]
+  - id: setagaya
+    title: 世田谷区
+    url: https://www.city.setagaya.lg.jp/02245/3224.html
+    roles: [rightsHolder]
+  - id: nakano
+    title: 中野区
+    url: https://www2.wagmap.jp/nakanodatamap/OpenDataDetail?lid=5000793&mids=44
+    roles: [rightsHolder]
+  - id: edogawa
+    title: 江戸川区
+    url: https://www.city.edogawa.tokyo.jp/e055/kenko/eisei/kankyo/open_data.html
     roles: [rightsHolder]
 
 spatial_coverage: [JP]

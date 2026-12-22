@@ -48,3 +48,16 @@ class PageLinkTests(TestCase):
         with patch.object(lists, "fetch", return_value=html.encode()):
             url, _, _ = lists.osaka_city_lodging()[0]
         self.assertEqual(url, "https://example.org/kenko/cmsfiles/20260731ryokan.csv")
+
+    def test_full_list_links_rank_dates_and_skip_partial_lists(self):
+        html = """
+            <a href="previous.csv">理容所一覧（令和7年3月31日現在）</a>
+            <a href="monthly.csv">理容所一覧（令和8年4月30日現在）新規</a>
+            <a href="廃止.csv">理容所一覧（令和8年4月30日現在）</a>
+            <a href="current.csv">理容所一覧（令和8年3月31日現在）</a>
+        """
+        with patch.object(lists, "fetch", return_value=html.encode()):
+            [(url, _, _)] = lists.linked_files(
+                "https://example.org/list", {"理容": "理容所一覧"}, "○○市", "○○県"
+            )
+        self.assertEqual(url, "https://example.org/current.csv")
