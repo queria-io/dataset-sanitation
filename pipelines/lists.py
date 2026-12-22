@@ -865,18 +865,6 @@ def kochi_city() -> list[tuple[str, str, Reader]]:
     return files
 
 
-def minato() -> list[tuple[str, str, Reader]]:
-    files = []
-    for package, kind in (("riyou", "理容"), ("biyou", "美容"), ("cleaning", "クリーニング")):
-        page = f"https://opendata.city.minato.tokyo.jp/dataset/{package}"
-        # 同じページにある _shinki・_haishi は年度ごとの差分
-        files.extend(linked_files(
-            page, {kind: rf"/download/{package}\.csv$"}, "港区", "東京都", "港区",
-            include_address_detail=True,
-        ))
-    return files
-
-
 def ward_registers(ward: str, page: str, patterns: dict[str | None, str]):
     return lambda: linked_files(
         page, patterns, ward, "東京都", ward, area_code="03", include_address_detail=True
@@ -1295,7 +1283,6 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
         ],
     ),
     "kochi_city": ("高知市", "CC-BY-4.0", kochi_city),
-    "minato": ("港区", "CC-BY-4.0", minato),
     "taito": (
         "台東区",
         "CC-BY-4.0",
