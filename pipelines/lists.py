@@ -390,15 +390,14 @@ KINDS = {"理容": "理容所", "美容": "美容所", "クリーニング": "�
 
 
 def file_links(page: str) -> list[tuple[str, str]]:
-    """直接配布する一覧の URL と表示名。中野区はダウンロード先が data-downloadpath にある。"""
+    """直接配布する一覧の URL と表示名。"""
     html = tables.decode(fetch(page, user_agent=USER_AGENT))
     links = []
     for attrs, body in re.findall(r"<a\s+([^>]+)>(.*?)</a\s*>", html, re.I | re.S):
-        urls = dict(re.findall(r"""(?:^|\s)(href|data-downloadpath)\s*=\s*["']([^"']+)["']""", attrs))
-        href = urls.get("data-downloadpath") or urls.get("href")
+        href = re.search(r"""(?:^|\s)href\s*=\s*["']([^"']+)["']""", attrs)
         if not href:
             continue
-        url = urljoin(page, unescape(href))
+        url = urljoin(page, unescape(href[1]))
         if urlsplit(url).scheme in ("http", "https"):
             links.append((url, unescape(re.sub(r"<[^>]*>", "", body)).strip()))
     return links
@@ -1322,15 +1321,6 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
             "世田谷区",
             "https://www.city.setagaya.lg.jp/02245/3224.html",
             {"理容": "理容所一覧", "美容": "美容所一覧", "クリーニング": "クリーニング一覧"},
-        ),
-    ),
-    "nakano": (
-        "中野区",
-        "CC-BY-4.0",
-        ward_registers(
-            "中野区",
-            "https://www2.wagmap.jp/nakanodatamap/OpenDataDetail?lid=5000793&mids=44",
-            {None: "環境衛生施設【csv】"},
         ),
     ),
     "edogawa": (

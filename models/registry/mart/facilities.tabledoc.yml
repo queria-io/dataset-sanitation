@@ -66,7 +66,6 @@ sources:
   - taito
   - shinagawa
   - setagaya
-  - nakano
   - edogawa
 columns:
   - name: source_id
@@ -90,7 +89,7 @@ columns:
     title: 所在地
   - name: phone
     title: 電話番号
-    description: 配布元が書いているときだけ入る。市外局番の無い番号には、横浜市は 045・四日市市は 059・目黒区・台東区・品川区・世田谷区・中野区・江戸川区は 03 を足した
+    description: 配布元が書いているときだけ入る。市外局番の無い番号には、横浜市は 045・四日市市は 059・目黒区・台東区・品川区・世田谷区・江戸川区は 03 を足した
   - name: latitude
     title: 緯度
     description: 所在地から Queria の geocoder で求めた代表点（建物の位置ではない）。照合できなければ NULL
