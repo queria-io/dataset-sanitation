@@ -76,3 +76,13 @@ class PageLinkTests(TestCase):
         with patch.object(lists.tables, "records", return_value=[{"name": "店舗", "address": "○○町"}]):
             [row] = reader(Path("latest.csv"))
         self.assertEqual(row["as_of_date"], date(2026, 3, 31))
+
+    def test_keeps_page_order_when_any_full_list_is_undated(self):
+        html = """
+            <a href="current.csv">理容所一覧</a>
+            <a href="old.csv">理容所一覧（2025年3月31日現在）</a>
+            <a href="previous.csv">理容所一覧（2026年3月31日現在）</a>
+        """
+        with patch.object(lists, "fetch", return_value=html.encode()):
+            links = lists.full_list_links("https://example.org/list")
+        self.assertEqual([link[2] for link in links], ["/current.csv", "/old.csv", "/previous.csv"])

@@ -298,8 +298,17 @@ def gifu() -> list[tuple[str, str, Reader]]:
 
 def place(address: str | None, prefecture: str, city: str | None = None) -> str | None:
     """都道府県（と市区町村）の抜けた所在地に足す"""
-    if not address or address.startswith(prefecture):
+    if not address:
         return address
+    if city in ("札幌市", "宇都宮市"):
+        address = address.removeprefix(prefecture)
+    elif address.startswith(prefecture):
+        return address
+    # 市名の一部が欠けた表記と、市名の前に余分な文字が入った表記を補正する。
+    if city == "札幌市" and address.startswith("札幌中央区"):
+        address = address.replace("札幌中央区", "札幌市中央区", 1)
+    if city == "宇都宮市" and address.startswith("今宇都宮市"):
+        address = address.removeprefix("今")
     if city and not address.startswith(city):
         address = city + address
     return prefecture + address
@@ -409,7 +418,7 @@ def register_date(text: str) -> date | None:
 
 
 def full_list_links(page: str) -> list[tuple[str, str, str, date | None]]:
-    """日付を読める一覧は新しい順に、同日や日付がない一覧は掲載順に返す。"""
+    """全候補の基準日が分かる場合だけ新しい順に並べ、同日は掲載順を保つ。"""
     files = []
     for url, title in file_links(page):
         path = unquote(urlsplit(url).path)
@@ -419,7 +428,9 @@ def full_list_links(page: str) -> list[tuple[str, str, str, date | None]]:
             continue
         as_of = register_date(title) or register_date(Path(path).name)
         files.append((url, title, path, as_of))
-    return sorted(files, key=lambda f: f[3] or date.min, reverse=True)
+    if all(day is not None for _, _, _, day in files):
+        files.sort(key=lambda item: item[3], reverse=True)
+    return files
 
 
 def linked_files(
@@ -749,6 +760,7 @@ def ehime() -> list[tuple[str, str, Reader]]:
         candidates = [
             (as_of, url)
             for url, _ in page_links(page, r"\.xlsx?$")
+            if not re.search("新規|廃止|廃業|承継|変更", unquote(url))
             if (as_of := reiwa_month_end(unquote(url)))
         ]
         if not candidates:
@@ -760,9 +772,9 @@ def ehime() -> list[tuple[str, str, Reader]]:
 
 
 def kyoto_city() -> list[tuple[str, str, Reader]]:
-    # 更新順のカタログ。新規の一覧が増えると年度末の一覧が次のページに移る。
+    # カタログの更新順と基準日の順は異なるため、最後のページまで比較する。
     root = "https://data.city.kyoto.lg.jp/dataset/00530/"
-    selected = {}
+    candidates = {kind: [] for kind in KINDS.values()}
     number = 1
     while True:
         page = f"{root}?page={number}"
@@ -771,17 +783,23 @@ def kyoto_city() -> list[tuple[str, str, Reader]]:
             if not url.startswith("https://data.city.kyoto.lg.jp/resource/?id="):
                 continue
             as_of = reiwa_month_end(label)
-            if not as_of or "Excel" not in label or "新規" in label:
+            if not as_of or "Excel" not in label or re.search("新規|廃止", label):
                 continue
-            for kind in KINDS.values():
+            for kind in candidates:
                 if label.startswith(kind):
-                    reader = table_reader(kind, "京都市", "京都府", "京都市", as_of=as_of)
-                    selected.setdefault(kind, (url, page, require_facilities(reader, url)))
-        if len(selected) == len(KINDS):
-            return list(selected.values())
+                    candidates[kind].append((as_of, url, page))
         number += 1
         if not any(url == f"{root}?page={number}" for url, _ in links):
-            raise SystemExit("京都市: 全件一覧の Excel がそろわない")
+            break
+
+    files = []
+    for kind, links in candidates.items():
+        if not links:
+            raise SystemExit(f"京都市: {kind}の全件一覧の Excel が見つからない")
+        as_of, url, page = max(links, key=lambda item: item[0])
+        reader = table_reader(kind, "京都市", "京都府", "京都市", as_of=as_of)
+        files.append((url, page, require_facilities(reader, url)))
+    return files
 
 
 def fetch_kyoto_file(url: str, path: Path) -> dict:
@@ -818,7 +836,8 @@ def shimane_registers(matsue: bool) -> list[tuple[str, str, Reader]]:
     found = {}
     for page in pages:
         for detail, label in file_links(page):
-            if "/resources/" not in detail or "新規" in label:
+            # 一覧リンクの末尾に表示される形式を確認する（ダウンロード URL に拡張子がない）。
+            if "/resources/" not in detail or "新規" in label or not label.upper().endswith("XLSX"):
                 continue
             for kind in KINDS.values():
                 if kind in found or f"{kind}一覧" not in label:
@@ -1129,7 +1148,7 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
         lambda: linked_files(
             "https://ckan.pf-sapporo.jp/dataset/sapporo_environmental_hygiene_services",
             {"理容": "-riyo-", "美容": "-biyo-", "クリーニング": "-cleaning-"},
-            "札幌市", "北海道", include_address_detail=True,
+            "札幌市", "北海道", city="札幌市", include_address_detail=True,
         ),
     ),
     "morioka_city": (
@@ -1184,7 +1203,7 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
             for package, kind in (("riyoujoichiran", "理容"), ("ubiyouzyo", "美容"))
             for item in linked_files(
                 f"https://catalog.city.utsunomiya.tochigi.jp/dataset/{package}",
-                {kind: r"/download/.*\.csv$"}, "宇都宮市", "栃木県",
+                {kind: r"/download/.*\.csv$"}, "宇都宮市", "栃木県", city="宇都宮市",
             )
         ],
     ),

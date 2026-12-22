@@ -86,3 +86,38 @@ class NorthernRegisterTests(TestCase):
         self.assertEqual(row["name"], "店舗")
         self.assertEqual(row["address"], "富山県○○町")
         self.assertIsNone(row["confirmed_date"])
+
+    def test_sapporo_completes_city_without_repeating_it(self):
+        html = """
+            <a href="list-riyo-all.csv">理容所</a>
+            <a href="list-biyo-all.csv">美容所</a>
+            <a href="list-cleaning-all.csv">クリーニング所</a>
+        """
+        addresses = ["中央区○○町", "札幌中央区○○町", "札幌市中央区○○町", "北海道中央区○○町", "北海道札幌市中央区○○町"]
+        with patch.object(lists, "fetch", return_value=html.encode()):
+            files = lists.SOURCES["sapporo_city"][2]()
+        self.assertEqual(len(files), 3)
+        records = [{"name": "店舗", "address": addr} for addr in addresses]
+        with patch.object(lists.tables, "records", return_value=records):
+            for _, _, reader in files:
+                self.assertEqual(
+                    [r["address"] for r in reader(Path("list.csv"))],
+                    ["北海道札幌市中央区○○町"] * len(addresses),
+                )
+
+    def test_utsunomiya_completes_missing_city_and_preserves_other_municipalities(self):
+        html = '<a href="/download/list.csv">一覧</a>'
+        with patch.object(lists, "fetch", return_value=html.encode()):
+            files = lists.SOURCES["utsunomiya_city"][2]()
+        records = [
+            {"name": "店舗", "address": addr}
+            for addr in ("○○町", "今宇都宮市○○町", "栃木県宇都宮市○○町")
+        ]
+        self.assertEqual(len(files), 2)
+        with patch.object(lists.tables, "records", return_value=records):
+            for _, _, reader in files:
+                self.assertEqual(
+                    [r["address"] for r in reader(Path("list.csv"))],
+                    ["栃木県宇都宮市○○町"] * len(records),
+                )
+        self.assertEqual(lists.place("須坂市○○町", "長野県"), "長野県須坂市○○町")

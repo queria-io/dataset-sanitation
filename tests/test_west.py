@@ -1,3 +1,4 @@
+from datetime import date
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
@@ -28,8 +29,32 @@ class FullRegisterTests(TestCase):
         self.assertEqual({url.split("=")[-1] for url, _, _ in files}, {"3", "4", "5"})
         self.assert_empty_registers_rejected(files)
 
+    def test_kyoto_selects_newest_reference_date_per_kind_across_all_pages(self):
+        first = """
+            <a href="/resource/?id=1">理容所営業施設一覧(令和7年3月末時点)(Excel)</a>
+            <a href="/resource/?id=2">美容所営業施設一覧(令和8年3月末時点)(Excel)</a>
+            <a href="/resource/?id=3">クリーニング所営業施設一覧(令和7年3月末時点)(Excel)</a>
+            <a href="./?page=2">2</a>
+        """
+        second = """
+            <a href="/resource/?id=4">理容所営業施設一覧(令和8年3月末時点)(Excel)</a>
+            <a href="/resource/?id=5">美容所営業施設一覧(令和7年3月末時点)(Excel)</a>
+            <a href="./?page=3">3</a>
+        """
+        third = '<a href="/resource/?id=6">クリーニング所営業施設一覧(令和8年3月末時点)(Excel)</a>'
+        with patch.object(lists, "fetch", side_effect=[first.encode(), second.encode(), third.encode()]):
+            files = lists.kyoto_city()
+        self.assertEqual({url.split("=")[-1] for url, _, _ in files}, {"4", "2", "6"})
+        with patch.object(lists.tables, "records", return_value=[{"name": "店舗", "address": "○○町"}]):
+            for _, _, reader in files:
+                [row] = reader(Path("register.xlsx"))
+                self.assertEqual(row["as_of_date"], date(2026, 3, 31))
+
     def test_ehime_uses_latest_year_end_not_new_registrations(self):
-        files = ("令和６年12月末時点", "令和８年１月新規", "令和７年12月末時点")
+        files = (
+            "令和６年12月末時点", "令和８年１月新規", "令和７年12月末時点",
+            "新規施設（令和８年２月末時点）", "令和８年３月末時点_廃止",
+        )
         html = "".join(f'<a href="{quote(label)}.xlsx">取得</a>' for label in files)
         with patch.object(lists, "fetch", return_value=html.encode()):
             selected = lists.ehime()
@@ -38,10 +63,17 @@ class FullRegisterTests(TestCase):
             self.assertTrue(url.endswith(quote("令和７年12月末時点") + ".xlsx"))
         self.assert_empty_registers_rejected(selected)
 
-    def test_shimane_and_matsue_reject_empty_register_for_each_industry(self):
+    def test_shimane_and_matsue_select_xlsx_before_checking_each_industry(self):
         search = '<a href="/datasets/1">【島根県】生活衛生営業施設一覧</a>'
         resources = [
-            f'<a href="/resources/{i}">{kind}一覧</a>'
+            f"""
+            <a href="/resources/{i + 3}" class="is-resource">
+                <dl><dt>{kind}一覧</dt><dd><span class="p-label u-bgc-csv">CSV</span></dd></dl>
+            </a>
+            <a href="/resources/{i}" class="is-resource">
+                <dl><dt>{kind}一覧</dt><dd><span class="p-label u-bgc-xls">XLSX</span>&nbsp;</dd></dl>
+            </a>
+            """
             for i, kind in enumerate(("理容所", "美容所", "クリーニング所"))
         ]
 
@@ -60,6 +92,7 @@ class FullRegisterTests(TestCase):
             with self.subTest(source=source), patch.object(lists, "fetch", side_effect=fetch):
                 files = lists.SOURCES[source][2]()
                 self.assertEqual(len(files), 3)
+                self.assertEqual({url.rsplit("/", 1)[-1] for url, _, _ in files}, {"0", "1", "2"})
                 self.assert_empty_registers_rejected(files)
 
     def test_kochi_ignores_monthly_files_with_same_title(self):
