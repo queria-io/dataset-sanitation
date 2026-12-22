@@ -3,6 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
+from urllib.parse import quote
 
 import openpyxl
 
@@ -25,6 +26,7 @@ class NorthernRegisterTests(TestCase):
             book = openpyxl.Workbook()
             for title in ("理容師法", "旅館業法", "美容師法", "クリーニング業法"):
                 sheet = book.create_sheet(title)
+                sheet.append(["表題", "令和８年11月末現在"])
                 sheet.append(["開設者名", "施設名称", "開設者住所", "施設所在地", "営業区分"])
                 sheet.append(["開設者", "店舗", "開設者住所", "○○市中央", "一般"])
                 sheet.append(["開設者", "取次店", "開設者住所", "○○市中央", "無店舗取次"])
@@ -35,6 +37,20 @@ class NorthernRegisterTests(TestCase):
             self.assertEqual(row["name"], "店舗")
             self.assertEqual(row["address"], "北海道○○市中央")
             self.assertEqual(row["jurisdiction"], "千歳保健所")
+            self.assertEqual(row["as_of_date"], date(2026, 11, 30))
+
+    def test_hokkaido_passes_month_end_from_link_or_filename_to_all_sheets(self):
+        for title, filename, day in (
+            ("環境衛生一覧（令和6年2月末）", "register.xlsx", date(2024, 2, 29)),
+            ("生活衛生関係", "【令和8年11月末現在】一覧.xlsx", date(2026, 11, 30)),
+        ):
+            with self.subTest(title=title):
+                html = f'<a href="{quote(filename)}">{title}</a>'
+                with patch.object(lists, "fetch", return_value=html.encode()):
+                    [(_, _, reader)] = lists.hokkaido("千歳保健所", "https://example.org/")()
+                with patch.object(lists.tables, "records", return_value=[{"name": "店舗", "address": "○○町"}]):
+                    rows = list(reader(Path("register.xlsx")))
+                self.assertEqual([row["as_of_date"] for row in rows], [day] * 3)
 
     def test_fujisawa_matches_latest_full_csv_by_table_title(self):
         html = """

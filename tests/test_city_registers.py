@@ -1,4 +1,5 @@
 from datetime import date
+from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -61,3 +62,17 @@ class PageLinkTests(TestCase):
                 "https://example.org/list", {"理容": "理容所一覧"}, "○○市", "○○県"
             )
         self.assertEqual(url, "https://example.org/current.csv")
+
+    def test_embedded_gregorian_date_selects_latest_and_sets_reference_date(self):
+        html = """
+            <a href="old.csv">理容所一覧（2025年3月31日現在）</a>
+            <a href="latest.csv">理容所一覧（2026年3月31日現在）</a>
+        """
+        with patch.object(lists, "fetch", return_value=html.encode()):
+            [(url, _, reader)] = lists.linked_files(
+                "https://example.org/list", {"理容": "理容所一覧"}, "○○市", "○○県"
+            )
+        self.assertEqual(url, "https://example.org/latest.csv")
+        with patch.object(lists.tables, "records", return_value=[{"name": "店舗", "address": "○○町"}]):
+            [row] = reader(Path("latest.csv"))
+        self.assertEqual(row["as_of_date"], date(2026, 3, 31))

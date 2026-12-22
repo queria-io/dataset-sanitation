@@ -47,3 +47,20 @@ class WardRegisterTests(TestCase):
             [row] = reader(path)
         self.assertEqual(row["name"], "テスト店")
         self.assertEqual(row["address"], "東京都台東区○○町 店舗ビル")
+
+    def test_phone_number_ignores_symbols_and_only_completes_local_numbers(self):
+        for value, area, expected in (
+            ("※", "03", None),
+            ("非公開", None, None),
+            ("---", "03", None),
+            ("1234-5678", "03", "03-1234-5678"),
+            ("１２３４－５６７８", "03", "03-1234－5678"),
+            ("345-6789", "059", "059-345-6789"),
+            ("345-6789", "03", "345-6789"),
+            ("1234-5678", "059", "1234-5678"),
+            ("1234", "03", "1234"),
+            ("03-1234-5678", "03", "03-1234-5678"),
+            ("090-1234-5678", "03", "090-1234-5678"),
+        ):
+            with self.subTest(value=value, area=area):
+                self.assertEqual(lists.phone_number(value, area), expected)

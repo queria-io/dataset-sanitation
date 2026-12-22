@@ -19,6 +19,7 @@ import tempfile
 import zipfile
 from collections.abc import Callable, Iterator
 from datetime import date, datetime, timezone
+from functools import partial
 from html import unescape
 from pathlib import Path
 from urllib.parse import quote, unquote, urlencode, urljoin, urlsplit
@@ -307,7 +308,13 @@ def place(address: str | None, prefecture: str, city: str | None = None) -> str 
 def phone_number(value, area_code: str | None) -> str | None:
     """市外局番の無い番号（四日市市の「345-2783」）に足す。携帯の番号もそのまま残す"""
     phone = clean(value)
-    if phone and area_code and len(re.sub(r"\D", "", phone)) <= 8:
+    if not phone:
+        return None
+    phone = phone.translate(str.maketrans("０１２３４５６７８９", "0123456789"))
+    digits = re.sub(r"[^0-9]", "", phone)
+    if not digits:
+        return None
+    if area_code and len(digits) == 10 - len(area_code) and not digits.startswith("0"):
         return f"{area_code}-{phone}"
     return phone
 
@@ -388,7 +395,20 @@ def file_links(page: str) -> list[tuple[str, str]]:
     return links
 
 
-def full_list_links(page: str) -> list[tuple[str, str, str]]:
+def register_date(text: str) -> date | None:
+    """一覧の表題に含まれる基準日。年月だけの表記は月末と明記された場合に限る。"""
+    text = re.sub(r"\s+", "", text)
+    if day := to_date(text):
+        return day
+    if match := re.search(r"(?<!\d)\d{4}[-/年]\d{1,2}[-/月]\d{1,2}(?!\d)", text):
+        return to_date(match[0])
+    if match := re.search(r"((?:(?:令和|R)(?:\d+|元)|\d{4})年\d{1,2}月)末", text):
+        if first := to_date(match[1] + "1日"):
+            return first.replace(day=calendar.monthrange(first.year, first.month)[1])
+    return None
+
+
+def full_list_links(page: str) -> list[tuple[str, str, str, date | None]]:
     """日付を読める一覧は新しい順に、同日や日付がない一覧は掲載順に返す。"""
     files = []
     for url, title in file_links(page):
@@ -397,8 +417,9 @@ def full_list_links(page: str) -> list[tuple[str, str, str]]:
             continue
         if re.search("新規|廃止|廃業|承継|変更", title + path):
             continue
-        files.append((url, title, path))
-    return sorted(files, key=lambda f: to_date(f[1]) or date.min, reverse=True)
+        as_of = register_date(title) or register_date(Path(path).name)
+        files.append((url, title, path, as_of))
+    return sorted(files, key=lambda f: f[3] or date.min, reverse=True)
 
 
 def linked_files(
@@ -414,11 +435,11 @@ def linked_files(
     links = full_list_links(page)
     files = []
     for kind, pattern in (patterns.items() if isinstance(patterns, dict) else patterns):
-        for url, title, path in links:
+        for url, title, path, as_of in links:
             if re.search(pattern, title) or re.search(pattern, path):
                 reader = table_reader(
                     KINDS[kind] if kind else None, jurisdiction, prefecture, city,
-                    area_code=area_code, as_of=to_date(title), include_address_detail=include_address_detail,
+                    area_code=area_code, as_of=as_of, include_address_detail=include_address_detail,
                 )
                 files.append((url, page, require_facilities(reader, url)))
                 break
@@ -671,19 +692,24 @@ def osaka_city_lodging() -> list[tuple[str, str, Reader]]:
 
 def hokkaido(office: str, page: str):
     """道立保健所の生活衛生関係施設一覧は、根拠法ごとにシートが分かれている。"""
-    def reader(path: Path) -> Iterator[dict]:
+    def reader(path: Path, *, as_of: date | None) -> Iterator[dict]:
         for sheet, kind in (
             ("理容師法", "理容所"),
             ("美容師法", "美容所"),
             ("クリーニング業法", "クリーニング所"),
         ):
-            read = table_reader(kind, office, "北海道", sheet_name=sheet)
+            # 数字だけのファイル名は表題の年月と異なる場合がある（留萌）。
+            day = as_of
+            if day is None:
+                title = next(tables.excel_rows(path, sheet), [])
+                day = register_date(" ".join(str(c) for c in title if c))
+            read = table_reader(kind, office, "北海道", sheet_name=sheet, as_of=day)
             yield from require_facilities(read, f"{office} {sheet}")(path)
 
     def files():
-        for url, title, path in full_list_links(page):
+        for url, title, path, as_of in full_list_links(page):
             if path.endswith(".xlsx") and re.search(r"生活衛生|環境衛生|_kan_|_環境_", title + path):
-                return [(url, page, reader)]
+                return [(url, page, partial(reader, as_of=as_of))]
         raise SystemExit(f"{office}: 生活衛生関係施設一覧が見つからない")
 
     return files
@@ -729,7 +755,7 @@ def ehime() -> list[tuple[str, str, Reader]]:
             raise SystemExit(f"{page}: 全件一覧が見つからない")
         as_of, url = max(candidates)
         reader = table_reader(kind, "愛媛県", "愛媛県", as_of=as_of, include_address_detail=True)
-        files.append((url, page, reader))
+        files.append((url, page, require_facilities(reader, url)))
     return files
 
 
@@ -750,7 +776,7 @@ def kyoto_city() -> list[tuple[str, str, Reader]]:
             for kind in KINDS.values():
                 if label.startswith(kind):
                     reader = table_reader(kind, "京都市", "京都府", "京都市", as_of=as_of)
-                    selected.setdefault(kind, (url, page, reader))
+                    selected.setdefault(kind, (url, page, require_facilities(reader, url)))
         if len(selected) == len(KINDS):
             return list(selected.values())
         number += 1
@@ -798,7 +824,8 @@ def shimane_registers(matsue: bool) -> list[tuple[str, str, Reader]]:
                 if kind in found or f"{kind}一覧" not in label:
                     continue
                 [(url, _)] = page_links(detail, r"/resource_download/\d+$")
-                found[kind] = (url, detail, table_reader(kind, city or "島根県", "島根県", city))
+                reader = table_reader(kind, city or "島根県", "島根県", city)
+                found[kind] = (url, detail, require_facilities(reader, url))
     if len(found) != len(KINDS):
         raise SystemExit(f"{city or '島根県'}: 全件一覧がそろわない")
     return list(found.values())
@@ -814,8 +841,9 @@ def kochi_city() -> list[tuple[str, str, Reader]]:
     files = []
     for kind in ("理容所", "美容所"):
         [(href, label)] = re.findall(rf'<a href="([^"]+\.xlsx)">{kind}一覧([^<]*)', full)
-        reader = table_reader(kind, "高知市", "高知県", "高知市", as_of=to_date(label), include_address_detail=True)
-        files.append((urljoin(page, href), page, reader))
+        reader = table_reader(kind, "高知市", "高知県", "高知市", as_of=register_date(label), include_address_detail=True)
+        url = urljoin(page, href)
+        files.append((url, page, require_facilities(reader, url)))
     return files
 
 
