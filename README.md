@@ -64,7 +64,6 @@
 | [台東区](https://www.city.taito.lg.jp/kenchiku/jutaku/eisei/shisetsuichiran.html) | 台東区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
 | [品川区](https://www.city.shinagawa.tokyo.jp/kenko/eisei/1003133/1010002.html) | 品川区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
 | [世田谷区](https://www.city.setagaya.lg.jp/02245/3224.html) | 世田谷区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
-| [中野区](https://www2.wagmap.jp/nakanodatamap/OpenDataDetail?lid=5000793&mids=44) | 中野区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
 | [江戸川区](https://www.city.edogawa.tokyo.jp/e055/kenko/eisei/kankyo/open_data.html) | 江戸川区 | 理容所・美容所・クリーニング所 | CC BY 2.1 日本 |
 
 - 使うときは、行の `publisher` と `source_url` を出典として表示し、加工したことを明記してください

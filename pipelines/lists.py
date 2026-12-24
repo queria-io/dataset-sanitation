@@ -904,22 +904,6 @@ def tokyo_registers(ward: str, code: str) -> list[tuple[str, str, Reader]]:
     return files
 
 
-def nakano() -> list[tuple[str, str, Reader]]:
-    package = "t131148d0000000130"
-    resources = ckan_resources(f"{TOKYO_CATALOG}/api/3", package)
-    [url] = [
-        r["url"]
-        for r in resources
-        if r["url"].lower().endswith(".csv") and r["name"] == "環境衛生施設"
-    ]
-    reader = table_reader(
-        None, "中野区", "東京都", "中野区", area_code="03", include_address_detail=True
-    )
-    return [
-        (url, f"{TOKYO_CATALOG}/dataset/{package}", require_facilities(reader, url))
-    ]
-
-
 def ward_registers(ward: str, page: str, patterns: dict[str | None, str]):
     return lambda: linked_files(
         page, patterns, ward, "東京都", ward, area_code="03", include_address_detail=True
@@ -1374,7 +1358,6 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
             {"理容": "理容所一覧", "美容": "美容所一覧", "クリーニング": "クリーニング一覧"},
         ),
     ),
-    "nakano": ("中野区", "CC-BY-4.0", nakano),
     "edogawa": (
         "江戸川区",
         "CC-BY-2.1-JP",
@@ -1404,8 +1387,6 @@ def download_lists() -> None:
                 tables.pace_bodik(url)
                 if source_id == "kyoto_city":
                     source = fetch_kyoto_file(url, path)
-                elif source_id == "nakano":
-                    source = fetch_file(url, path, user_agent=USER_AGENT, timeout=180, retries=5)
                 else:
                     source = fetch_file(url, path, user_agent=USER_AGENT, timeout=120)
                 sources.append(
