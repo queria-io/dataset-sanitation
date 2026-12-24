@@ -7,6 +7,50 @@ from pipelines import lists
 
 
 class WardRegisterTests(TestCase):
+    def test_tokyo_uses_latest_full_register_and_facility_fields(self):
+        packages = [
+            {
+                "organization": {"title": "文京区"},
+                "title": title,
+                "name": version,
+                "resources": [
+                    {
+                        "name": title,
+                        "format": "CSV",
+                        "created": version,
+                        "url": f"https://example.org/{version}/{title}.csv",
+                    }
+                ],
+            }
+            for title in (
+                "理容所台帳",
+                "美容所台帳",
+                "クリーニング所台帳",
+                "美容所台帳（新規）",
+            )
+            for version in ("2026", "2025")
+        ]
+        with patch.object(lists, "ckan_search", return_value=packages):
+            files = lists.SOURCES["bunkyo"][2]()
+        self.assertEqual(len(files), 3)
+        self.assertTrue(all("/2026/" in url for url, _, _ in files))
+        [reader] = [r for url, _, r in files if url.endswith("クリーニング所台帳.csv")]
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "all.csv"
+            path.write_text(
+                "営業者氏名,営業者_所在地_連結表記,名称,所在地_連結表記,建物名等(方書),営業形態,確認番号\n"
+                "個人,自宅,テスト店,文京区○○町,ビル,取次所,1\n"
+                "個人,自宅,テスト店,文京区○○町ビル,ビル,取次所,2\n"
+                "個人,自宅,テスト店,文京区○○町,,無店舗,3\n"
+            )
+            one, two = reader(path)
+        self.assertEqual(one["name"], "テスト店")
+        self.assertEqual(one["business_form"], "取次所")
+        self.assertEqual(one["address"], "東京都文京区○○町 ビル")
+        self.assertEqual(two["address"], "東京都文京区○○町ビル")
+        self.assertNotIn("自宅", str(one))
+        self.assertNotIn("個人", str(one))
+
     def test_taito_selects_full_list_and_uses_facility_columns(self):
         page = """
             <a href="cleaning.csv">クリーニング所施設一覧</a>
