@@ -61,9 +61,11 @@
 | [豊島区](https://catalog.data.metro.tokyo.lg.jp/organization/t131164) | 豊島区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
 | [荒川区](https://catalog.data.metro.tokyo.lg.jp/organization/t131181) | 荒川区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
 | [葛飾区](https://catalog.data.metro.tokyo.lg.jp/organization/t131229) | 葛飾区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| 港区 | 港区 | [理容所](https://opendata.city.minato.tokyo.jp/dataset/riyou)・[美容所](https://opendata.city.minato.tokyo.jp/dataset/biyou)・[クリーニング所](https://opendata.city.minato.tokyo.jp/dataset/cleaning) | [CC BY 4.0 互換](https://opendata.city.minato.tokyo.jp/about) |
 | [台東区](https://www.city.taito.lg.jp/kenchiku/jutaku/eisei/shisetsuichiran.html) | 台東区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
 | [品川区](https://www.city.shinagawa.tokyo.jp/kenko/eisei/1003133/1010002.html) | 品川区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
 | [世田谷区](https://www.city.setagaya.lg.jp/02245/3224.html) | 世田谷区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [中野区](https://www2.wagmap.jp/nakanodatamap/OpenDataDetail?lid=5000793&mids=44) | 中野区 | 理容所・美容所・クリーニング所 | [CC BY 4.0](https://www.city.tokyo-nakano.lg.jp/kusei/toukei-cyousa/opendata/opendata.html) |
 | [江戸川区](https://www.city.edogawa.tokyo.jp/e055/kenko/eisei/kankyo/open_data.html) | 江戸川区 | 理容所・美容所・クリーニング所 | CC BY 2.1 日本 |
 
 - 使うときは、行の `publisher` と `source_url` を出典として表示し、加工したことを明記してください
@@ -96,4 +98,22 @@ ORDER BY salons DESC;
 
 - 配布元ごとに、取得した時点で最新の全件一覧を読みます。一覧の更新は配布元によって毎月から年 1 回までまちまちです（`as_of_date`）
 - 一覧に載るのは届出をして使用の確認を受けた施設（旅館業は営業の許可を受けた施設）です。廃止の届出が出ていない閉店した施設が残ることがあります
+- 港区・中野区は、区のサーバーから GitHub Actions で取得できないため、日本の回線で取得したファイルを [assets.queria.io](https://assets.queria.io) に置いて読みます。`registry.source_files` の `url` と `retrieved_at` は区のサーバーから取得したときのものです
 - 緯度経度と市区町村コード（`latitude`・`longitude`・`city_code`）は、所在地から [Queria の geocoder](https://geocoder.queria.io) で求めたものです。`geocoding_level` が `city` の行は市区町村の代表点です
+
+## 港区・中野区のファイルの置き直し
+
+港区・中野区の一覧は、日本の回線から次のコマンドで取得して assets.queria.io に置き直します。Cloudflare の公式 CLI（`cf`）でログインしておく必要があります。
+
+```sh
+uv run python scripts/refresh_snapshots.py --upload
+```
+
+出力された日付を `pipelines/lists.py` の `SNAPSHOTS` に書いて PR にします。置き直す間隔は次のとおりです。
+
+| 区 | 区の更新 | 置き直す時期 |
+| --- | --- | --- |
+| 港区 | 年度末時点の全件一覧を年 1 回 | 毎年 6 月（前年度末時点の一覧が出たあと） |
+| 中野区 | [東京都のカタログ](https://catalog.data.metro.tokyo.lg.jp/dataset/t131148d0000000130)の記載は「1年に2回程度」 | 半年ごと |
+
+一度置いたファイルは上書きしません。同じ名前で置き直すと CDN が古い中身を返すので、ファイル名には取得した日付を入れています。

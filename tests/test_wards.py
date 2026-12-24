@@ -1,3 +1,5 @@
+import hashlib
+from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -50,6 +52,117 @@ class WardRegisterTests(TestCase):
         self.assertEqual(two["address"], "東京都文京区○○町ビル")
         self.assertNotIn("自宅", str(one))
         self.assertNotIn("個人", str(one))
+
+    def test_minato_files_select_full_csv(self):
+        def resources(api, package):
+            name = {"riyou": "理容所", "biyou": "美容所", "cleaning": "クリーニング所"}[
+                package
+            ]
+            return [
+                {"name": name + suffix, "url": suffix}
+                for suffix in ("新規一覧", "廃止一覧", "一覧")
+            ]
+
+        with patch.object(lists, "ckan_resources", side_effect=resources):
+            files = lists.minato_files()
+        self.assertEqual([url for url, _, _ in files], ["一覧"] * 3)
+        self.assertEqual([kind for _, _, kind in files], ["理容所", "美容所", "クリーニング所"])
+
+    def test_minato_reads_snapshot_and_footer(self):
+        manifest = {
+            "files": [
+                {
+                    "name": "riyou.csv",
+                    "url": "https://opendata.city.minato.tokyo.jp/riyou.csv",
+                    "page_url": "https://opendata.city.minato.tokyo.jp/dataset/riyou",
+                    "kind": "理容所",
+                }
+            ]
+        }
+        with patch.object(lists, "snapshot", return_value=manifest):
+            [(url, page, reader)] = lists.minato()
+        self.assertEqual(url, "https://opendata.city.minato.tokyo.jp/riyou.csv")
+        self.assertEqual(page, "https://opendata.city.minato.tokyo.jp/dataset/riyou")
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "all.csv"
+            path.write_text(
+                "施設名称,施設郵便番号,施設所在地\n"
+                "テスト店,,港区○○町\n"
+                "理容所一覧(令和8年3月31日現在),Ver202603,\n"
+            )
+            [row] = reader(path)
+        self.assertEqual(row["as_of_date"], date(2026, 3, 31))
+
+    def test_nakano_files_select_csv(self):
+        resources = [
+            {"url": "https://example.org/all.zip", "name": "環境衛生施設"},
+            {"url": "https://example.org/all.csv", "name": "環境衛生施設"},
+        ]
+        with patch.object(lists, "ckan_resources", return_value=resources):
+            [(url, _, kind)] = lists.nakano_files()
+        self.assertEqual(url, "https://example.org/all.csv")
+        self.assertIsNone(kind)
+
+    def test_nakano_filters_other_industries(self):
+        manifest = {"files": [{"name": "all.csv", "url": "https://example.org/all.csv", "page_url": "p", "kind": None}]}
+        with patch.object(lists, "snapshot", return_value=manifest):
+            [(_, _, reader)] = lists.SOURCES["nakano"][2]()
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "all.csv"
+            path.write_text(
+                "業種,施設名称,施設所在地,施設方書\n"
+                "美容所,テスト美容室,中野区○○町,テストビル\n"
+                "旅館業,テスト旅館,中野区○○町,\n"
+            )
+            [row] = reader(path)
+        self.assertEqual(row["facility_type"], "美容所")
+        self.assertEqual(row["address"], "東京都中野区○○町 テストビル")
+
+    def test_fetch_snapshot_keeps_origin_and_checks_hash(self):
+        body = b"a,b\n"
+        entry = {
+            "name": "all.csv",
+            "url": "https://example.org/all.csv",
+            "sha256": hashlib.sha256(body).hexdigest(),
+            "bytes": len(body),
+            "media_type": "text/csv",
+            "retrieved_at": "2026-12-24T05:00:00+00:00",
+            "etag": None,
+            "last_modified": None,
+        }
+
+        def fake_fetch(url, path, **_):
+            path.write_bytes(body)
+            return {"url": url, "sha256": hashlib.sha256(body).hexdigest()}
+
+        with TemporaryDirectory() as tmp, patch.object(lists, "snapshot", return_value={"files": [entry]}), patch.object(lists, "fetch_file", side_effect=fake_fetch):
+            row = lists.fetch_snapshot("nakano", entry["url"], Path(tmp) / "x.csv")
+            self.assertEqual(row["url"], entry["url"])
+            self.assertEqual(row["retrieved_at"], entry["retrieved_at"])
+            with patch.object(lists, "fetch_file", return_value={"sha256": "0"}):
+                with self.assertRaises(SystemExit):
+                    lists.fetch_snapshot("nakano", entry["url"], Path(tmp) / "y.csv")
+
+    def test_download_lists_reads_snapshot_sources_from_assets(self):
+        url = "https://example.org/all.csv"
+
+        def fake_snapshot(source_id, url, path):
+            path.write_text("業種,施設名称,施設所在地\n美容所,テスト美容室,中野区○○町\n")
+            return {"url": url, "sha256": "0" * 64, "retrieved_at": "2026-12-24T05:00:00+00:00"}
+
+        reader = lists.table_reader(None, "中野区", "東京都", "中野区")
+        sources = {"nakano": ("中野区", "CC-BY-4.0", lambda: [(url, "p", reader)])}
+        with (
+            TemporaryDirectory() as tmp,
+            patch.object(lists, "SOURCES", sources),
+            patch.object(lists, "OUTPUT", Path(tmp)),
+            patch.object(lists, "fetch_snapshot", side_effect=fake_snapshot) as snapshot,
+            patch.object(lists, "fetch_file") as direct,
+        ):
+            lists.download_lists()
+            self.assertTrue((Path(tmp) / "facility.parquet").exists())
+        snapshot.assert_called_once()
+        direct.assert_not_called()
 
     def test_taito_selects_full_list_and_uses_facility_columns(self):
         page = """

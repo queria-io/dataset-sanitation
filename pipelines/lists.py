@@ -19,7 +19,7 @@ import tempfile
 import zipfile
 from collections.abc import Callable, Iterator
 from datetime import date, datetime, timezone
-from functools import partial
+from functools import cache, partial
 from html import unescape
 from pathlib import Path
 from urllib.parse import quote, unquote, urlencode, urljoin, urlsplit
@@ -904,6 +904,99 @@ def tokyo_registers(ward: str, code: str) -> list[tuple[str, str, Reader]]:
     return files
 
 
+def read_minato(kind: str, path: Path) -> Iterator[dict]:
+    # 基準日は CSV 末尾の表題にある。更新日や取得日では補わない。
+    as_of = next(
+        (
+            register_date(row[0])
+            for row in tables.csv_rows(path)
+            if len(row) > 1
+            and row[0].startswith(f"{kind}一覧")
+            and row[1].startswith("Ver")
+        ),
+        None,
+    )
+    reader = table_reader(
+        kind, "港区", "東京都", "港区", as_of=as_of, include_address_detail=True
+    )
+    yield from reader(path)
+
+
+MINATO = "https://opendata.city.minato.tokyo.jp"
+NAKANO_PACKAGE = "t131148d0000000130"
+NAKANO_PAGE = "https://www2.wagmap.jp/nakanodatamap/OpenDataDetail?lid=5000793&mids=44"
+
+#: 区のサーバーから GitHub Actions では取得できない（港区は HTTP 403、中野区は接続タイムアウト）ので、
+#: 日本から取得して assets.queria.io に置いたファイルを読む。置き直しは scripts/refresh_snapshots.py
+SNAPSHOTS = {"minato": "20261224", "nakano": "20261224"}
+SNAPSHOT_BASE = "https://assets.queria.io/sanitation"
+
+
+def minato_files() -> list[tuple[str, str, str]]:
+    """港区の全件一覧を (ファイルの URL, 掲載ページ, 種類) で返す。同じパッケージの新規・廃止一覧は除く"""
+    files = []
+    for package, kind in (
+        ("riyou", "理容所"),
+        ("biyou", "美容所"),
+        ("cleaning", "クリーニング所"),
+    ):
+        resources = ckan_resources(f"{MINATO}/api/3", package)
+        [url] = [r["url"] for r in resources if r["name"] == f"{kind}一覧"]
+        files.append((url, f"{MINATO}/dataset/{package}", kind))
+    return files
+
+
+def nakano_files() -> list[tuple[str, str, str | None]]:
+    """中野区の環境衛生施設の CSV を (ファイルの URL, 掲載ページ, 種類) で返す。種類は行の「業種」で読む
+
+    配布 URL は東京都のカタログから読み、掲載ページは区のオープンデータカタログサイトにする。
+    """
+    resources = ckan_resources(f"{TOKYO_CATALOG}/api/3", NAKANO_PACKAGE)
+    [url] = [
+        r["url"]
+        for r in resources
+        if r["url"].lower().endswith(".csv") and r["name"] == "環境衛生施設"
+    ]
+    return [(url, NAKANO_PAGE, None)]
+
+
+@cache
+def snapshot(source_id: str) -> dict:
+    """assets.queria.io に置いた目録。files の各要素は取得元の URL・掲載ページ・種類と source_file の行"""
+    url = f"{SNAPSHOT_BASE}/{source_id}-{SNAPSHOTS[source_id]}.json"
+    return json.loads(fetch(url, user_agent=USER_AGENT))
+
+
+def snapshot_url(source_id: str, name: str) -> str:
+    return f"{SNAPSHOT_BASE}/{source_id}-{SNAPSHOTS[source_id]}/{name}"
+
+
+def fetch_snapshot(source_id: str, url: str, path: Path) -> dict:
+    """置いたファイルを取得し、取得元から取ったときの source_file の行を返す（url と retrieved_at は取得元のもの）"""
+    [entry] = [f for f in snapshot(source_id)["files"] if f["url"] == url]
+    fetched = fetch_file(snapshot_url(source_id, entry["name"]), path, user_agent=USER_AGENT, timeout=120)
+    if fetched["sha256"] != entry["sha256"]:
+        raise SystemExit(f"{source_id}: {entry['name']} が目録の sha256 と一致しない")
+    return {c: entry.get(c) for c in ("url", "sha256", "bytes", "media_type", "retrieved_at", "etag", "last_modified")}
+
+
+def minato() -> list[tuple[str, str, Reader]]:
+    return [
+        (f["url"], f["page_url"], require_facilities(partial(read_minato, f["kind"]), f["url"]))
+        for f in snapshot("minato")["files"]
+    ]
+
+
+def nakano() -> list[tuple[str, str, Reader]]:
+    reader = table_reader(
+        None, "中野区", "東京都", "中野区", area_code="03", include_address_detail=True
+    )
+    return [
+        (f["url"], f["page_url"], require_facilities(reader, f["url"]))
+        for f in snapshot("nakano")["files"]
+    ]
+
+
 def ward_registers(ward: str, page: str, patterns: dict[str | None, str]):
     return lambda: linked_files(
         page, patterns, ward, "東京都", ward, area_code="03", include_address_detail=True
@@ -1331,6 +1424,7 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
     "toshima": ("豊島区", "CC-BY-4.0", partial(tokyo_registers, "豊島区", "131164")),
     "arakawa": ("荒川区", "CC-BY-4.0", partial(tokyo_registers, "荒川区", "131181")),
     "katsushika": ("葛飾区", "CC-BY-4.0", partial(tokyo_registers, "葛飾区", "131229")),
+    "minato": ("港区", "CC-BY-4.0", minato),
     "taito": (
         "台東区",
         "CC-BY-4.0",
@@ -1358,6 +1452,7 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
             {"理容": "理容所一覧", "美容": "美容所一覧", "クリーニング": "クリーニング一覧"},
         ),
     ),
+    "nakano": ("中野区", "CC-BY-4.0", nakano),
     "edogawa": (
         "江戸川区",
         "CC-BY-2.1-JP",
@@ -1387,6 +1482,8 @@ def download_lists() -> None:
                 tables.pace_bodik(url)
                 if source_id == "kyoto_city":
                     source = fetch_kyoto_file(url, path)
+                elif source_id in SNAPSHOTS:
+                    source = fetch_snapshot(source_id, url, path)
                 else:
                     source = fetch_file(url, path, user_agent=USER_AGENT, timeout=120)
                 sources.append(
