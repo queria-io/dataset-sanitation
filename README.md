@@ -54,9 +54,18 @@
 | 愛媛県 | 愛媛県（松山市を除く） | [理容所](https://www.pref.ehime.jp/opendata-catalog/dataset/2308.html)・[美容所](https://www.pref.ehime.jp/opendata-catalog/dataset/2309.html)・[クリーニング所](https://www.pref.ehime.jp/opendata-catalog/dataset/2310.html) | CC BY 4.0 |
 | 松山市 | 松山市 | [理容所](https://www.city.matsuyama.ehime.jp/shisei/opendata/metadata/riyoushozensisetu.html)・[美容所](https://www.city.matsuyama.ehime.jp/shisei/opendata/metadata/biyoushozensisetu.html)・[クリーニング所](https://www.city.matsuyama.ehime.jp/shisei/opendata/metadata/cleaningzensisetu.html) | CC BY 4.0 |
 | [高知市](https://www.city.kochi.kochi.jp/soshiki/36/opendata.html) | 高知市 | 理容所・美容所 | CC BY 4.0 |
+| [千代田区](https://www.city.chiyoda.lg.jp/koho/kurashi/kankyoese/egyo/shisetsu.html) | 千代田区 | 理容所・美容所・クリーニング所 | CC BY 2.1 日本 |
+| [文京区](https://catalog.data.metro.tokyo.lg.jp/organization/t131059) | 文京区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [大田区](https://catalog.data.metro.tokyo.lg.jp/organization/t131113) | 大田区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [渋谷区](https://catalog.data.metro.tokyo.lg.jp/organization/t131130) | 渋谷区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [豊島区](https://catalog.data.metro.tokyo.lg.jp/organization/t131164) | 豊島区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [荒川区](https://catalog.data.metro.tokyo.lg.jp/organization/t131181) | 荒川区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [葛飾区](https://catalog.data.metro.tokyo.lg.jp/organization/t131229) | 葛飾区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| 港区 | 港区 | [理容所](https://opendata.city.minato.tokyo.jp/dataset/riyou)・[美容所](https://opendata.city.minato.tokyo.jp/dataset/biyou)・[クリーニング所](https://opendata.city.minato.tokyo.jp/dataset/cleaning) | [CC BY 4.0 互換](https://opendata.city.minato.tokyo.jp/about) |
 | [台東区](https://www.city.taito.lg.jp/kenchiku/jutaku/eisei/shisetsuichiran.html) | 台東区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
 | [品川区](https://www.city.shinagawa.tokyo.jp/kenko/eisei/1003133/1010002.html) | 品川区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
 | [世田谷区](https://www.city.setagaya.lg.jp/02245/3224.html) | 世田谷区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [中野区](https://www2.wagmap.jp/nakanodatamap/OpenDataDetail?lid=5000793&mids=44) | 中野区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
 | [江戸川区](https://www.city.edogawa.tokyo.jp/e055/kenko/eisei/kankyo/open_data.html) | 江戸川区 | 理容所・美容所・クリーニング所 | CC BY 2.1 日本 |
 
 - 使うときは、行の `publisher` と `source_url` を出典として表示し、加工したことを明記してください

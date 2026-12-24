@@ -29,7 +29,7 @@ import duckdb
 import openpyxl
 from shared.fetch import fetch, fetch_file, request
 
-from pipelines import tables
+from pipelines import chiyoda, tables
 from pipelines.source_file import write_source_files
 
 logger = logging.getLogger("pipelines")
@@ -369,7 +369,11 @@ def table_reader(
             detail = clean(r.get("name_detail"))
             if detail and detail != name:
                 name = f"{name} {detail}"
-            if include_address_detail and (address_detail := clean(r.get("address_detail"))):
+            if (
+                include_address_detail
+                and (address_detail := clean(r.get("address_detail")))
+                and not address.endswith(address_detail)
+            ):
                 address = f"{address} {address_detail}"
             yield {
                 "facility_type": facility_type,
@@ -865,6 +869,93 @@ def kochi_city() -> list[tuple[str, str, Reader]]:
     return files
 
 
+TOKYO_CATALOG = "https://catalog.data.metro.tokyo.lg.jp"
+
+
+def tokyo_registers(ward: str, code: str) -> list[tuple[str, str, Reader]]:
+    # パッケージ名に年度が入るため、公開者と台帳名で検索する。
+    packages = ckan_search(
+        f"{TOKYO_CATALOG}/api/3",
+        f"organization:t{code} AND title:(理容所台帳 OR 美容所台帳 OR クリーニング所台帳)",
+    )
+    files = []
+    for kind in KINDS.values():
+        title = f"{kind}台帳"
+        candidates = [
+            (
+                resource.get("last_modified") or resource["created"],
+                package["name"],
+                resource["url"],
+            )
+            for package in packages
+            if package["organization"]["title"] == ward and package["title"] == title
+            for resource in package["resources"]
+            if resource["name"] == title and resource["format"].lower() == "csv"
+        ]
+        if not candidates:
+            raise SystemExit(f"{ward}: {title}の CSV が見つからない")
+        _, package, url = max(candidates)
+        reader = table_reader(
+            kind, ward, "東京都", ward, area_code="03", include_address_detail=True
+        )
+        files.append(
+            (url, f"{TOKYO_CATALOG}/dataset/{package}", require_facilities(reader, url))
+        )
+    return files
+
+
+def read_minato(kind: str, path: Path) -> Iterator[dict]:
+    # 基準日は CSV 末尾の表題にある。更新日や取得日では補わない。
+    as_of = next(
+        (
+            register_date(row[0])
+            for row in tables.csv_rows(path)
+            if len(row) > 1
+            and row[0].startswith(f"{kind}一覧")
+            and row[1].startswith("Ver")
+        ),
+        None,
+    )
+    reader = table_reader(
+        kind, "港区", "東京都", "港区", as_of=as_of, include_address_detail=True
+    )
+    yield from reader(path)
+
+
+def minato() -> list[tuple[str, str, Reader]]:
+    host = "https://opendata.city.minato.tokyo.jp"
+    files = []
+    for package, kind in (
+        ("riyou", "理容所"),
+        ("biyou", "美容所"),
+        ("cleaning", "クリーニング所"),
+    ):
+        resources = ckan_resources(f"{host}/api/3", package)
+        # 同じパッケージの新規・廃止一覧を除く。
+        [url] = [r["url"] for r in resources if r["name"] == f"{kind}一覧"]
+        reader = partial(read_minato, kind)
+        files.append(
+            (url, f"{host}/dataset/{package}", require_facilities(reader, url))
+        )
+    return files
+
+
+def nakano() -> list[tuple[str, str, Reader]]:
+    package = "t131148d0000000130"
+    resources = ckan_resources(f"{TOKYO_CATALOG}/api/3", package)
+    [url] = [
+        r["url"]
+        for r in resources
+        if r["url"].lower().endswith(".csv") and r["name"] == "環境衛生施設"
+    ]
+    reader = table_reader(
+        None, "中野区", "東京都", "中野区", area_code="03", include_address_detail=True
+    )
+    return [
+        (url, f"{TOKYO_CATALOG}/dataset/{package}", require_facilities(reader, url))
+    ]
+
+
 def ward_registers(ward: str, page: str, patterns: dict[str | None, str]):
     return lambda: linked_files(
         page, patterns, ward, "東京都", ward, area_code="03", include_address_detail=True
@@ -1283,6 +1374,16 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
         ],
     ),
     "kochi_city": ("高知市", "CC-BY-4.0", kochi_city),
+    "chiyoda": (
+        "千代田区", "CC-BY-2.1-JP", partial(chiyoda.files, page_links, to_date, phone_number)
+    ),
+    "bunkyo": ("文京区", "CC-BY-4.0", partial(tokyo_registers, "文京区", "131059")),
+    "ota": ("大田区", "CC-BY-4.0", partial(tokyo_registers, "大田区", "131113")),
+    "shibuya": ("渋谷区", "CC-BY-4.0", partial(tokyo_registers, "渋谷区", "131130")),
+    "toshima": ("豊島区", "CC-BY-4.0", partial(tokyo_registers, "豊島区", "131164")),
+    "arakawa": ("荒川区", "CC-BY-4.0", partial(tokyo_registers, "荒川区", "131181")),
+    "katsushika": ("葛飾区", "CC-BY-4.0", partial(tokyo_registers, "葛飾区", "131229")),
+    "minato": ("港区", "CC-BY-4.0", minato),
     "taito": (
         "台東区",
         "CC-BY-4.0",
@@ -1310,6 +1411,7 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
             {"理容": "理容所一覧", "美容": "美容所一覧", "クリーニング": "クリーニング一覧"},
         ),
     ),
+    "nakano": ("中野区", "CC-BY-4.0", nakano),
     "edogawa": (
         "江戸川区",
         "CC-BY-2.1-JP",
@@ -1339,6 +1441,8 @@ def download_lists() -> None:
                 tables.pace_bodik(url)
                 if source_id == "kyoto_city":
                     source = fetch_kyoto_file(url, path)
+                elif source_id == "nakano":
+                    source = fetch_file(url, path, user_agent=USER_AGENT, timeout=180, retries=5)
                 else:
                     source = fetch_file(url, path, user_agent=USER_AGENT, timeout=120)
                 sources.append(

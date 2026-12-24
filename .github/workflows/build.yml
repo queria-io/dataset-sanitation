@@ -25,3 +25,15 @@ jobs:
         env:
           PYTHONPATH: .
           QUERIA_API_KEY: ${{ secrets.QUERIA_API_KEY }}
+      - name: Count facilities with coordinates by source
+        run: |
+          uv run python - <<'PY'
+          import duckdb
+          with duckdb.connect("target/sanitation.duckdb", read_only=True) as con:
+              for row in con.execute("""
+                  select source_id, count(*),
+                         count(*) filter (where latitude is not null and longitude is not null)
+                  from registry.facilities group by source_id order by source_id
+              """).fetchall():
+                  print(*row)
+          PY
