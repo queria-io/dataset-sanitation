@@ -1,4 +1,3 @@
-from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -51,29 +50,6 @@ class WardRegisterTests(TestCase):
         self.assertEqual(two["address"], "東京都文京区○○町ビル")
         self.assertNotIn("自宅", str(one))
         self.assertNotIn("個人", str(one))
-
-    def test_minato_selects_full_csv_and_reads_footer(self):
-        def resources(api, package):
-            name = {"riyou": "理容所", "biyou": "美容所", "cleaning": "クリーニング所"}[
-                package
-            ]
-            return [
-                {"name": name + suffix, "url": suffix}
-                for suffix in ("新規一覧", "廃止一覧", "一覧")
-            ]
-
-        with patch.object(lists, "ckan_resources", side_effect=resources):
-            files = lists.minato()
-        self.assertEqual([url for url, _, _ in files], ["一覧"] * 3)
-        with TemporaryDirectory() as tmp:
-            path = Path(tmp) / "all.csv"
-            path.write_text(
-                "施設名称,施設郵便番号,施設所在地\n"
-                "テスト店,,港区○○町\n"
-                "理容所一覧(令和8年3月31日現在),Ver202603,\n"
-            )
-            [row] = files[0][2](path)
-        self.assertEqual(row["as_of_date"], date(2026, 3, 31))
 
     def test_nakano_selects_csv_and_filters_other_industries(self):
         resources = [

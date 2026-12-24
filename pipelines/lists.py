@@ -904,42 +904,6 @@ def tokyo_registers(ward: str, code: str) -> list[tuple[str, str, Reader]]:
     return files
 
 
-def read_minato(kind: str, path: Path) -> Iterator[dict]:
-    # 基準日は CSV 末尾の表題にある。更新日や取得日では補わない。
-    as_of = next(
-        (
-            register_date(row[0])
-            for row in tables.csv_rows(path)
-            if len(row) > 1
-            and row[0].startswith(f"{kind}一覧")
-            and row[1].startswith("Ver")
-        ),
-        None,
-    )
-    reader = table_reader(
-        kind, "港区", "東京都", "港区", as_of=as_of, include_address_detail=True
-    )
-    yield from reader(path)
-
-
-def minato() -> list[tuple[str, str, Reader]]:
-    host = "https://opendata.city.minato.tokyo.jp"
-    files = []
-    for package, kind in (
-        ("riyou", "理容所"),
-        ("biyou", "美容所"),
-        ("cleaning", "クリーニング所"),
-    ):
-        resources = ckan_resources(f"{host}/api/3", package)
-        # 同じパッケージの新規・廃止一覧を除く。
-        [url] = [r["url"] for r in resources if r["name"] == f"{kind}一覧"]
-        reader = partial(read_minato, kind)
-        files.append(
-            (url, f"{host}/dataset/{package}", require_facilities(reader, url))
-        )
-    return files
-
-
 def nakano() -> list[tuple[str, str, Reader]]:
     package = "t131148d0000000130"
     resources = ckan_resources(f"{TOKYO_CATALOG}/api/3", package)
@@ -1383,7 +1347,6 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
     "toshima": ("豊島区", "CC-BY-4.0", partial(tokyo_registers, "豊島区", "131164")),
     "arakawa": ("荒川区", "CC-BY-4.0", partial(tokyo_registers, "荒川区", "131181")),
     "katsushika": ("葛飾区", "CC-BY-4.0", partial(tokyo_registers, "葛飾区", "131229")),
-    "minato": ("港区", "CC-BY-4.0", minato),
     "taito": (
         "台東区",
         "CC-BY-4.0",

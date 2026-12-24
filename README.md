@@ -61,7 +61,6 @@
 | [豊島区](https://catalog.data.metro.tokyo.lg.jp/organization/t131164) | 豊島区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
 | [荒川区](https://catalog.data.metro.tokyo.lg.jp/organization/t131181) | 荒川区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
 | [葛飾区](https://catalog.data.metro.tokyo.lg.jp/organization/t131229) | 葛飾区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
-| 港区 | 港区 | [理容所](https://opendata.city.minato.tokyo.jp/dataset/riyou)・[美容所](https://opendata.city.minato.tokyo.jp/dataset/biyou)・[クリーニング所](https://opendata.city.minato.tokyo.jp/dataset/cleaning) | [CC BY 4.0 互換](https://opendata.city.minato.tokyo.jp/about) |
 | [台東区](https://www.city.taito.lg.jp/kenchiku/jutaku/eisei/shisetsuichiran.html) | 台東区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
 | [品川区](https://www.city.shinagawa.tokyo.jp/kenko/eisei/1003133/1010002.html) | 品川区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
 | [世田谷区](https://www.city.setagaya.lg.jp/02245/3224.html) | 世田谷区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
