@@ -1,10 +1,10 @@
 $schema: https://tabledoc.queria.io/schemas/table/v1.json
 title:
-  ja: 理容所・美容所・クリーニング所・旅館業の施設
-  en: Barbershops, beauty salons, cleaning facilities, and lodging facilities
+  ja: 理容所・美容所・クリーニング所・旅館業・公衆浴場・興行場の施設
+  en: Barbershops, beauty salons, cleaning facilities, lodging facilities, public baths, and entertainment venues
 description:
   ja: |-
-    都道府県・市区が公開する理容所・美容所・クリーニング所・旅館業の施設の一覧です。1 行が配布元の一覧の 1 行です。
+    都道府県・市区が公開する理容所・美容所・クリーニング所・旅館業・公衆浴場・興行場の施設の一覧です。1 行が配布元の一覧の 1 行です。
 
     - 配布元ごとに、取得した時点で最新の全件一覧を読み込みます。as_of_date は、その一覧の基準日です
     - 開設者の氏名・住所は収録しません。前橋市では、事業者の希望で公開一覧に載らない施設があります
@@ -12,7 +12,7 @@ description:
     - 所在地は配布元の書き方のままです。配布元が省略した都道府県名を先頭に補い、一部の配布元では市区名も補っています。合併前の町村名のままの行や、市町村名が抜けた行（大分県）もあります
     - 緯度経度と市区町村コードは、所在地から Queria の geocoder（https://geocoder.queria.io）で求めた値です
   en: |-
-    Lists of barbershops, beauty salons, cleaning facilities, and lodging facilities published by prefectures, cities and wards. Each row is one row of a publisher's list.
+    Lists of barbershops, beauty salons, cleaning facilities, lodging facilities, public baths, and entertainment venues published by prefectures, cities and wards. Each row is one row of a publisher's list.
 
     - For each publisher, the latest full list at the time of retrieval is read. as_of_date is the reference date of that list.
     - Names and addresses of operators are not included. In Maebashi, some facilities do not appear in the public list at the operator's request.
@@ -29,6 +29,7 @@ sources:
   - nagoya_city
   - kumamoto_city
   - osaka_city_lodging
+  - nagoya_city_lodging
   - hokkaido_chitose
   - hokkaido_esashi
   - hokkaido_kutchan
@@ -85,11 +86,11 @@ columns:
     dimension: categorical
   - name: facility_type
     title: 施設の種類
-    description: 理容所・美容所・クリーニング所・旅館（旅館業法の許可を受けた施設）
+    description: 理容所・美容所・クリーニング所・旅館（旅館業法の許可を受けた施設）・公衆浴場・興行場
     dimension: categorical
   - name: business_form
     title: 業態
-    description: クリーニング所の一般・取次所、旅館の旅館・ホテル営業・簡易宿所営業・下宿営業などの区分。配布元が書いているときだけ入る
+    description: クリーニング所の一般・取次所、旅館の旅館・ホテル営業・簡易宿所営業・下宿営業、公衆浴場・興行場の営業区分など。配布元が書いているときだけ入る
     dimension: categorical
   - name: name
     title: 施設名
