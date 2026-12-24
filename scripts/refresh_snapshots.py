@@ -24,13 +24,14 @@ from pipelines.lists import USER_AGENT, minato_files, nakano_files  # noqa: E402
 
 BUCKET = "queria-assets"
 PREFIX = "sanitation"
-#: assets.queria.io のバケットを持つアカウント。cf は複数のアカウントに入っていると非対話で止まるので明示する
-CLOUDFLARE_ACCOUNT_ID = "57c6a116efc637fc3f21d0affea15508"
 LISTINGS = {"minato": minato_files, "nakano": nakano_files}
 
 
 def cf_env() -> dict:
-    return {**os.environ, "CLOUDFLARE_ACCOUNT_ID": CLOUDFLARE_ACCOUNT_ID}
+    # cf は複数のアカウントに入っていると非対話で止まるので、バケットを持つアカウントを環境変数で渡す
+    if not os.environ.get("CLOUDFLARE_ACCOUNT_ID"):
+        raise SystemExit("CLOUDFLARE_ACCOUNT_ID が無い（assets.queria.io のバケットを持つ Cloudflare のアカウント ID）")
+    return dict(os.environ)
 
 
 def exists(key: str) -> bool:
@@ -67,6 +68,8 @@ def main() -> None:
     parser.add_argument("--out", default="data/snapshots", help="書き出し先のディレクトリ")
     args = parser.parse_args()
 
+    if args.upload:
+        cf_env()  # 取得の前に、置けるかを確かめる
     stamp = date.today().strftime("%Y%m%d")
     for source_id in args.sources:
         name = f"{source_id}-{stamp}"

@@ -103,7 +103,7 @@ ORDER BY salons DESC;
 
 ## 港区・中野区のファイルの置き直し
 
-港区・中野区の一覧は、日本の回線から次のコマンドで取得して assets.queria.io に置き直します。Cloudflare の公式 CLI（`cf`）でログインしておく必要があります。
+港区・中野区の一覧は、日本の回線から次のコマンドで取得して assets.queria.io に置き直します。Cloudflare の公式 CLI（`cf`）でログインし、環境変数 `CLOUDFLARE_ACCOUNT_ID` に assets.queria.io のバケットを持つアカウントの ID を設定しておく必要があります。
 
 ```sh
 uv run python scripts/refresh_snapshots.py --upload
