@@ -1,6 +1,8 @@
-# 理容所・美容所・クリーニング所・旅館業の施設の一覧
+# 理容所・美容所・クリーニング所・旅館業・公衆浴場・興行場の施設の一覧
 
-都道府県・市区が公開する理容所・美容所・クリーニング所・旅館業の施設の一覧を、SQL で検索できる 1 つのテーブルにそろえたデータセットです。施設名・所在地・電話番号・確認年月日を収録し、毎月取り直します。
+都道府県・市区が公開する理容所・美容所・クリーニング所・旅館業・公衆浴場・興行場の施設の一覧を、SQL で検索できる 1 つのテーブルにそろえたデータセットです。施設名・所在地・電話番号・確認年月日を収録し、毎月取り直します。
+
+旅館業は福岡市・北九州市・大分県・三重県・那覇市、公衆浴場は大分県・福岡市、興行場は大分県・静岡市の BODIK 掲載分も収録します。各行の出典 URL と利用条件から配布元を確認できます。
 
 ## 出典と利用条件
 
@@ -20,6 +22,7 @@
 | [静岡県オープンデータカタログ](https://opendata.pref.shizuoka.jp/) 浜松市 | 浜松市 | 理容所・美容所・クリーニング所 | CC BY |
 | [名古屋市 美容所一覧](https://www.city.nagoya.jp/kenkofukushi/eisei/1014926/1015506/1015507.html) | 名古屋市 | 美容所 | CC BY 4.0 |
 | [熊本市オープンデータ](https://www.city.kumamoto.jp/dynamic/opendata/pub/default.aspx?c_id=38) | 熊本市 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [名古屋市 旅館業施設一覧](https://www.city.nagoya.jp/kenkofukushi/eisei/1014926/1015508/1015513.html) | 名古屋市 | 旅館 | CC BY 4.0 |
 | [大阪市 旅館業施設一覧](https://www.city.osaka.lg.jp/kenko/page/0000382418.html) | 大阪市 | 旅館（旅館・ホテル営業・簡易宿所営業・下宿営業） | CC BY 4.0 |
 | [北海道（千歳保健所）](https://www.ishikari.pref.hokkaido.lg.jp/hk/cth/sisetujyouhou.html) | 千歳保健所管内 | 理容所・美容所・クリーニング所 | 出所明示 |
 | [北海道（江差保健所）](https://www.hiyama.pref.hokkaido.lg.jp/hk/hgc/eisei/dog/eigyou.html) | 江差保健所管内 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
@@ -97,7 +100,7 @@ ORDER BY salons DESC;
 ## 収録範囲の注意
 
 - 配布元ごとに、取得した時点で最新の全件一覧を読みます。一覧の更新は配布元によって毎月から年 1 回までまちまちです（`as_of_date`）
-- 一覧に載るのは届出をして使用の確認を受けた施設（旅館業は営業の許可を受けた施設）です。廃止の届出が出ていない閉店した施設が残ることがあります
+- 一覧に載るのは届出をして使用の確認を受けた施設（旅館業・公衆浴場・興行場は営業の許可を受けた施設）です。廃止の届出が出ていない閉店した施設が残ることがあります
 - 港区・中野区は、区のサーバーから GitHub Actions で取得できないため、日本の回線で取得したファイルを [assets.queria.io](https://assets.queria.io) に置いて読みます。`registry.source_files` の `url` と `retrieved_at` は区のサーバーから取得したときのものです
 - 緯度経度と市区町村コード（`latitude`・`longitude`・`city_code`）は、所在地から [Queria の geocoder](https://geocoder.queria.io) で求めたものです。`geocoding_level` が `city` の行は市区町村の代表点です
 

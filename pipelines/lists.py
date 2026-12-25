@@ -1,4 +1,4 @@
-"""都道府県・市区が公開する理容所・美容所・クリーニング所・旅館業の施設の一覧を取得し、1 つの形にそろえる。
+"""都道府県・市区が公開する理容所・美容所・クリーニング所・旅館業・公衆浴場・興行場の施設の一覧を取得し、1 つの形にそろえる。
 
 配布元ごとに掲載ページから最新の全件一覧のリンクを読み取り、ファイルを取得して行を取り出す。
 開設者の氏名（個人名）は取り込まない。
@@ -337,6 +337,7 @@ def table_reader(
     as_of: date | None = None,
     include_address_detail: bool = False,
     sheet_name: str | None = None,
+    use_industry_as_form: bool = False,
 ) -> Reader:
     """指定した業種を読む。kind が None の場合は行の業種から判定する"""
 
@@ -346,6 +347,8 @@ def table_reader(
             address = clean(r.get("address"))
             form = clean(r.get("business_form"))
             industry = clean(r.get("industry")) or ""
+            if use_industry_as_form and not form:
+                form = industry or None
             if "無店舗" in industry or industry.startswith("移動"):
                 continue
             facility_type = kind
@@ -690,6 +693,39 @@ def kumamoto() -> list[tuple[str, str, Reader]]:
     return files
 
 
+NAGOYA_LODGING_PAGE = "https://www.city.nagoya.jp/kenkofukushi/eisei/1014926/1015508/1015513.html"
+
+
+def nagoya_lodging() -> list[tuple[str, str, Reader]]:
+    as_of, url = latest_city_register(NAGOYA_LODGING_PAGE, "旅館業施設")
+    reader = table_reader("旅館", "名古屋市", "愛知県", city="名古屋市", as_of=as_of)
+    return [(url, NAGOYA_LODGING_PAGE, require_facilities(reader, "名古屋市: 旅館"))]
+
+
+def bodik_permits(
+    jurisdiction: str,
+    prefecture: str,
+    packages: dict[str, str],
+    city: str | None = None,
+) -> Callable[[], list[tuple[str, str, Reader]]]:
+    """旅館業・公衆浴場・興行場の許可台帳から、業種ごとに最新の全件一覧を読む。"""
+
+    def files() -> list[tuple[str, str, Reader]]:
+        found = tables.bodik_packages(list(packages), USER_AGENT)
+        result = []
+        for (url, page, resource), kind in zip(found, packages.values(), strict=True):
+            title = re.sub(r"\d{4}\((令和\d+)\)年", r"\1年", resource.get("name") or "")
+            as_of = register_date(title) or register_date(resource.get("description") or "")
+            reader = table_reader(
+                kind, jurisdiction, prefecture, city=city, as_of=as_of,
+                include_address_detail=True, use_industry_as_form=True,
+            )
+            result.append((url, page, require_facilities(reader, f"{jurisdiction}: {kind}")))
+        return result
+
+    return files
+
+
 OSAKA_CITY_LODGING_PAGE = "https://www.city.osaka.lg.jp/kenko/page/0000382418.html"
 
 
@@ -1012,6 +1048,42 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
     "nagoya_city": ("名古屋市", "CC-BY-4.0", nagoya),
     "kumamoto_city": ("熊本市", "CC-BY-4.0", kumamoto),
     "osaka_city_lodging": ("大阪市", "CC-BY-4.0", osaka_city_lodging),
+    "nagoya_city_lodging": ("名古屋市", "CC-BY-4.0", nagoya_lodging),
+    "fukuoka_city_permits": (
+        "福岡市", "CC-BY",
+        bodik_permits("福岡市", "福岡県", {
+            "401307_ryokangyou_eigyoukyoka": "旅館",
+            "401307_kousyuyokujo_eigyoukyoka": "公衆浴場",
+        }, city="福岡市"),
+    ),
+    "kitakyushu_city_lodging": (
+        "北九州市", "CC-BY",
+        bodik_permits("北九州市", "福岡県", {
+            "401005_ryokangyoshisetsuichiran": "旅館",
+        }, city="北九州市"),
+    ),
+    "oita_permits": (
+        "大分県", "CC-BY-4.0",
+        bodik_permits("大分県", "大分県", {
+            "440001_ryokan_business": "旅館",
+            "440001_koushuuyokujou_business": "公衆浴場",
+            "440001_kougyoujou_business": "興行場",
+        }),
+    ),
+    "mie_lodging": (
+        "三重県", "CC-BY-4.0",
+        bodik_permits("三重県", "三重県", {"240001_ryokan": "旅館"}),
+    ),
+    "naha_city_lodging": (
+        "那覇市", "CC-BY-4.0",
+        bodik_permits("那覇市", "沖縄県", {"472018_ryokangyo": "旅館"}, city="那覇市"),
+    ),
+    "shizuoka_city_theater": (
+        "静岡市", "CC-BY",
+        bodik_permits("静岡市", "静岡県", {
+            "221007_kougyoujou-20160331": "興行場",
+        }, city="静岡市"),
+    ),
     "shizuoka_city": (
         "静岡市",
         "CC-BY",
