@@ -120,3 +120,19 @@ uv run python scripts/refresh_snapshots.py --upload
 | 中野区 | [東京都のカタログ](https://catalog.data.metro.tokyo.lg.jp/dataset/t131148d0000000130)の記載は「1年に2回程度」 | 半年ごと |
 
 一度置いたファイルは上書きしません。同じ名前で置き直すと CDN が古い中身を返すので、ファイル名には取得した日付を入れています。
+
+## 収録している施設と配布元
+
+都道府県・市区が公開する理容所・美容所・クリーニング所・旅館業・公衆浴場・興行場の施設の一覧を、共通の形式に統一したデータセットです。理容所・美容所・クリーニング所は保健所に開設の届出をし使用の確認を受けた施設、旅館業・公衆浴場・興行場はそれぞれの法律に基づく営業の許可を受けた施設が載ります。施設名・所在地・電話番号・確認年月日を収録し、毎月取得し直します。開設者・営業者の氏名と住所は収録しません。
+
+収録している配布元は、長野県（長野市・松本市を除く）・岐阜県・岐阜市・横浜市と、BODIK オープンデータカタログに一覧を載せている大阪府・三重県・大分県・静岡市・福岡市・寝屋川市・四日市市・大津市・船橋市・目黒区・大分市・長崎市・鹿角市・北九州市・豊田市・横須賀市・豊中市・前橋市、静岡県オープンデータカタログの浜松市、名古屋市、熊本市です。
+
+北海道の道立10保健所と、札幌市・盛岡市・秋田市・福島市・いわき市・水戸市・宇都宮市・八王子市・川崎市・藤沢市・富山市・長野市・京都市・吹田市・兵庫県・神戸市・奈良市・島根県・松江市・福山市・愛媛県・松山市・高知市・千代田区・文京区・大田区・渋谷区・豊島区・荒川区・葛飾区・港区・台東区・品川区・世田谷区・中野区・江戸川区の一覧も加工して収録しています。旅館業は大阪市・福岡市・北九州市・大分県・三重県・那覇市・名古屋市、公衆浴場は大分県・福岡市、興行場は大分県・静岡市の一覧を収録しています。各行の publisher・source_page_url・source_url・license_id で公開者・掲載ページ・ファイル・利用条件を確認できます。
+
+## English
+
+A dataset that standardizes the lists of barbershops, beauty salons, cleaning facilities, lodging facilities, public baths, and entertainment venues published by prefectures, cities and wards into one format. Barbershops, beauty salons and cleaning facilities are those that notified a health center of their opening and received a confirmation for use; lodging facilities, public baths, and entertainment venues have a license under their respective laws. It holds the facility name, address, phone number and confirmation date, and is retrieved again every month. Operator names and addresses are excluded.
+
+The distribution sources are Nagano Prefecture (excluding Nagano City and Matsumoto City), Gifu Prefecture, Gifu City and Yokohama City, plus Osaka Prefecture, Mie Prefecture, Oita Prefecture, Shizuoka City, Fukuoka City, Neyagawa City, Yokkaichi City, Otsu City, Funabashi City, Meguro Ward, Oita City, Nagasaki City, Kazuno City, Kitakyushu City, Toyota City, Yokosuka City, Toyonaka City and Maebashi City, which list their data in the BODIK Open Data Catalog, and Hamamatsu City in the Shizuoka Prefecture Open Data Catalog, Nagoya City and Kumamoto City.
+
+We also process lists from ten Hokkaido health centers, the prefectures of Hyogo, Shimane and Ehime, the cities of Sapporo, Morioka, Akita, Fukushima, Iwaki, Mito, Utsunomiya, Hachioji, Kawasaki, Fujisawa, Toyama, Nagano, Kyoto, Suita, Kobe, Nara, Matsue, Fukuyama, Matsuyama and Kochi, and the Tokyo wards of Chiyoda, Bunkyo, Ota, Shibuya, Toshima, Arakawa, Katsushika, Minato, Taito, Shinagawa, Setagaya, Nakano and Edogawa. Lodging facilities come from Osaka, Fukuoka, Kitakyushu, Oita Prefecture, Mie Prefecture, Naha, and Nagoya. Public baths come from Oita Prefecture and Fukuoka, and entertainment venues come from Oita Prefecture and Shizuoka. The source of each distribution is in the publisher, source_page_url, source_url and license_id columns of each row.
