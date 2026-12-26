@@ -19,7 +19,6 @@ description:
     - 名古屋市 美容所一覧（https://www.city.nagoya.jp/kenkofukushi/eisei/1014926/1015506/1015507.html、CC BY 4.0）を加工して作成
     - 熊本市オープンデータ 理容所一覧・美容所一覧・クリーニング所一覧（https://www.city.kumamoto.jp/dynamic/opendata/pub/default.aspx?c_id=38、CC BY 4.0）を加工して作成
     - 名古屋市 旅館業施設一覧（https://www.city.nagoya.jp/kenkofukushi/eisei/1014926/1015508/1015513.html、CC BY 4.0）を加工して作成
-    - 福井市 環境衛生関係施設一覧（https://www.city.fukui.lg.jp/fukusi/eisei/kankyo/p070518.html）を加工し、福井市分を同じ CC BY-SA（表示・継承）で配布します。利用条件は https://www.city.fukui.lg.jp/sisei/kohou/hp/site-p.html をご覧ください。
     - 大阪市 旅館業施設一覧（https://www.city.osaka.lg.jp/kenko/page/0000382418.html、CC BY 4.0）を加工して作成
   en: |-
     A dataset that puts the lists of barbershops, beauty salons, cleaning facilities, lodging facilities, public baths, and entertainment venues published by prefectures, cities and wards into a common format. Names and addresses of operators are not included.
@@ -36,7 +35,6 @@ description:
     - Created by processing the Nagoya City list of beauty salons (https://www.city.nagoya.jp/kenkofukushi/eisei/1014926/1015506/1015507.html, CC BY 4.0)
     - Created by processing the Kumamoto City Open Data lists of barbershops, beauty salons and cleaning facilities (https://www.city.kumamoto.jp/dynamic/opendata/pub/default.aspx?c_id=38, CC BY 4.0)
     - Created by processing the Nagoya City list of lodging facilities (https://www.city.nagoya.jp/kenkofukushi/eisei/1014926/1015508/1015513.html, CC BY 4.0)
-    - Adapted from the Fukui City lists of barbershops, beauty salons and cleaning facilities (https://www.city.fukui.lg.jp/fukusi/eisei/kankyo/p070518.html). The adapted Fukui City data is distributed under the same CC BY-SA terms (https://www.city.fukui.lg.jp/sisei/kohou/hp/site-p.html).
     - Created by processing the Osaka City list of lodging facilities (https://www.city.osaka.lg.jp/kenko/page/0000382418.html, CC BY 4.0)
 topics:
   - 理容所
@@ -63,12 +61,6 @@ licenses:
     attribution_required: true
     commercial_use: true
     share_alike: false
-  - id: CC-BY-SA
-    title: クリエイティブ・コモンズ 表示・継承（バージョンの指定なし）
-    url: https://www.city.fukui.lg.jp/sisei/kohou/hp/site-p.html
-    attribution_required: true
-    commercial_use: true
-    share_alike: true
   - id: Hokkaido-Attribution
     title: 北海道（千歳・岩内保健所）出所明示
     url: https://www.pref.hokkaido.lg.jp/kz/dxs/opendata/hokkaido_od_kiyaku.html
@@ -209,9 +201,6 @@ sources:
   - id: matsuyama
     title: 松山市 生活衛生施設一覧
     url: https://www.city.matsuyama.ehime.jp/shisei/opendata/metadata/
-  - id: fukui_city
-    title: 福井市 環境衛生関係施設一覧
-    url: https://www.city.fukui.lg.jp/fukusi/eisei/kankyo/p070518.html
   - id: kochi_city
     title: 高知市 生活衛生施設一覧
     url: https://www.city.kochi.kochi.jp/soshiki/36/opendata.html
@@ -451,10 +440,6 @@ contributors:
   - id: matsuyama
     title: 松山市
     url: https://www.city.matsuyama.ehime.jp/shisei/opendata/metadata/
-    roles: [rightsHolder]
-  - id: fukui_city
-    title: 福井市
-    url: https://www.city.fukui.lg.jp/fukusi/eisei/kankyo/p070518.html
     roles: [rightsHolder]
   - id: kochi_city
     title: 高知市

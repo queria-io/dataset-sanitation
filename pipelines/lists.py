@@ -923,27 +923,6 @@ def naha_city() -> list[tuple[str, str, Reader]]:
     return files
 
 
-def fukui_city() -> list[tuple[str, str, Reader]]:
-    """各ブックには過去の月もあるため、表題の基準月と同じシートだけを読む。"""
-    page = "https://www.city.fukui.lg.jp/fukusi/eisei/kankyo/p070518.html"
-    links = full_list_links(page)
-    files = []
-    for kind in KINDS.values():
-        candidates = [
-            (day, url) for url, title, _, day in links
-            if day is not None and title.startswith(f"{kind}施設一覧")
-        ]
-        if not candidates:
-            raise SystemExit(f"{page}: {kind}の全件一覧が見つからない")
-        day, url = max(candidates, key=lambda item: item[0])
-        reader = table_reader(
-            kind, "福井市", "福井県", "福井市", as_of=day,
-            sheet_name=f"R{day.year - 2018}.{day.month}月末",
-        )
-        files.append((url, page, require_facilities(reader, url)))
-    return files
-
-
 def kochi_city() -> list[tuple[str, str, Reader]]:
     # 追加情報にも全件と同じ「一覧（…現在）」というリンク名が使われる。
     page = "https://www.city.kochi.kochi.jp/soshiki/36/opendata.html"
@@ -1542,7 +1521,6 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
             )
         ],
     ),
-    "fukui_city": ("福井市", "CC-BY-SA", fukui_city),
     "kochi_city": ("高知市", "CC-BY-4.0", kochi_city),
     "chiyoda": (
         "千代田区", "CC-BY-2.1-JP", partial(chiyoda.files, page_links, to_date, phone_number)
@@ -1608,7 +1586,7 @@ def download_lists() -> None:
                 if source_id in ("kyoto_city", "shimane", "matsue"):
                     suffix = ".xlsx"
                 path = Path(tmp) / f"{source_id}_{i}{suffix}"
-                tables.pace_download(url)
+                tables.pace_bodik(url)
                 if source_id == "kyoto_city":
                     source = fetch_kyoto_file(url, path)
                 elif source_id in SNAPSHOTS:

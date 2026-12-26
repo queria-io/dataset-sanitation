@@ -32,22 +32,6 @@ class CityRegisterTests(TestCase):
             book.save(path)
             self.assertEqual([r["name"] for r in reader(path)], ["全件"])
 
-    def test_fukui_selects_latest_date_per_kind_with_undated_excel_link(self):
-        html = """
-            <a href="guide.xlsx">利用案内</a>
-            <a href="undated.xlsx">理容所施設一覧</a>
-            <a href="old.xlsx">理容所施設一覧（令和8年10月末日現在）</a>
-            <a href="beauty.xlsx">美容所施設一覧（令和8年10月末日現在）</a>
-            <a href="barber.xlsx">理容所施設一覧（令和8年11月末日現在）</a>
-            <a href="laundry.xlsx">クリーニング所施設一覧（令和8年11月末日現在）</a>
-        """
-        with patch.object(lists, "fetch", return_value=html.encode()):
-            files = lists.fukui_city()
-        self.assertEqual(
-            [Path(url).name for url, _, _ in files],
-            ["barber.xlsx", "beauty.xlsx", "laundry.xlsx"],
-        )
-
     def test_naha_uses_each_workbook_date_and_rejects_new_openings(self):
         resources = [
             {"name": name, "format": "XLSX", "url": f"https://example.org/{i}.xlsx"}
@@ -75,42 +59,6 @@ class CityRegisterTests(TestCase):
             sheet["A1"] = "美容所新規開設施設一覧（令和8年2月1日時点）"
             book.save(path)
             with self.assertRaisesRegex(SystemExit, "基準日"):
-                list(reader(path))
-
-    def test_fukui_reads_only_the_published_month_and_facility_columns(self):
-        html = """
-            <a href="new.xlsx">理容所施設一覧（令和8年12月新規）</a>
-            <a href="old.xlsx">理容所施設一覧（令和8年10月末日現在）</a>
-            <a href="barber.xlsx">理容所施設一覧（令和8年11月末日現在）</a>
-            <a href="beauty.xlsx">美容所施設一覧（令和8年11月末日現在）</a>
-            <a href="laundry.xlsx">クリーニング所施設一覧（令和8年11月末日現在）</a>
-        """
-        with patch.object(lists, "fetch", return_value=html.encode()):
-            files = lists.fukui_city()
-        self.assertEqual([Path(url).name for url, _, _ in files],
-                         ["barber.xlsx", "beauty.xlsx", "laundry.xlsx"])
-        book = openpyxl.Workbook()
-        book.active.title = "R8.10月末"
-        for sheet in (book.active, book.create_sheet("R8.11月末")):
-            sheet.append(["営業所名称", "営業所所在地", "営業所電話番号", "申請者名（法人名）",
-                          "法人代表者名", "申請者住所", "申請者電話番号", "確認番号", "詳細業種"])
-            sheet.append([sheet.title, "○○町", None, "除外", "除外", "除外", "999", "第1号", "取次"])
-        with TemporaryDirectory() as tmp:
-            path = Path(tmp) / "laundry.xlsx"
-            book.save(path)
-            reader = files[2][2]
-            row, = reader(path)
-            self.assertEqual(row["name"], "R8.11月末")
-            self.assertEqual(row["address"], "福井県福井市○○町")
-            self.assertIsNone(row["phone"])
-            self.assertNotIn("除外", row.values())
-            self.assertEqual(row["permit_number"], "第1号")
-            self.assertEqual(row["business_form"], "取次")
-            self.assertEqual(row["facility_type"], "クリーニング所")
-            self.assertEqual(row["as_of_date"], date(2026, 11, 30))
-            book.remove(book["R8.11月末"])
-            book.save(path)
-            with self.assertRaisesRegex(SystemExit, "一覧に施設が見つからない"):
                 list(reader(path))
 
     def test_selects_latest_full_list_and_tolerates_unclosed_title(self):
