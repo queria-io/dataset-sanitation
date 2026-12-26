@@ -25,6 +25,7 @@ sources:
   - gifu
   - yokohama
   - bodik
+  - naha_city
   - hamamatsu
   - nagoya_city
   - kumamoto_city
@@ -62,6 +63,7 @@ sources:
   - fukuyama
   - ehime
   - matsuyama
+  - fukui_city
   - kochi_city
   - chiyoda
   - bunkyo

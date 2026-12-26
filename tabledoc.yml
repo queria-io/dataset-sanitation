@@ -14,10 +14,12 @@ description:
     - 岐阜県オープンデータカタログ 理容所・美容所届出施設一覧（岐阜県・岐阜市、https://gifu-opendata.pref.gifu.lg.jp/、CC BY）を加工して作成
     - 横浜市 環境衛生関係施設のデータ（https://www.city.yokohama.lg.jp/kurashi/sumai-kurashi/seikatsu/kaiteki/kankyodata.html、CC BY 4.0）を加工して作成
     - BODIK オープンデータカタログ（https://data.bodik.jp/）に各自治体が載せた施設の一覧（CC BY 4.0、CC BY 2.1 日本、または CC BY、行ごとの license_id のとおり）を加工して作成
+    - 那覇市 理容所・美容所開設施設一覧（https://data.bodik.jp/dataset/472018_ribiyou、CC BY 4.0）を加工して作成
     - 静岡県オープンデータカタログ 浜松市 理容所台帳・美容所台帳・クリーニング所台帳（https://opendata.pref.shizuoka.jp/、CC BY）を加工して作成
     - 名古屋市 美容所一覧（https://www.city.nagoya.jp/kenkofukushi/eisei/1014926/1015506/1015507.html、CC BY 4.0）を加工して作成
     - 熊本市オープンデータ 理容所一覧・美容所一覧・クリーニング所一覧（https://www.city.kumamoto.jp/dynamic/opendata/pub/default.aspx?c_id=38、CC BY 4.0）を加工して作成
     - 名古屋市 旅館業施設一覧（https://www.city.nagoya.jp/kenkofukushi/eisei/1014926/1015508/1015513.html、CC BY 4.0）を加工して作成
+    - 福井市 環境衛生関係施設一覧（https://www.city.fukui.lg.jp/fukusi/eisei/kankyo/p070518.html）を加工し、福井市分を同じ CC BY-SA（表示・継承）で配布します。利用条件は https://www.city.fukui.lg.jp/sisei/kohou/hp/site-p.html をご覧ください。
     - 大阪市 旅館業施設一覧（https://www.city.osaka.lg.jp/kenko/page/0000382418.html、CC BY 4.0）を加工して作成
   en: |-
     A dataset that puts the lists of barbershops, beauty salons, cleaning facilities, lodging facilities, public baths, and entertainment venues published by prefectures, cities and wards into a common format. Names and addresses of operators are not included.
@@ -29,10 +31,12 @@ description:
     - Created by processing the Gifu Prefecture Open Data Catalog, List of Facilities Notified as Barbershops and Beauty Salons (Gifu Prefecture and Gifu City, https://gifu-opendata.pref.gifu.lg.jp/, CC BY)
     - Created by processing Yokohama City data on environmental sanitation facilities (https://www.city.yokohama.lg.jp/kurashi/sumai-kurashi/seikatsu/kaiteki/kankyodata.html, CC BY 4.0)
     - Created by processing the facility lists that each local government published in the BODIK Open Data Catalog (https://data.bodik.jp/) (CC BY 4.0, CC BY 2.1 JP, or CC BY, as in the license_id of each row)
+    - Created by processing the Naha City lists of barbershops and beauty salons (https://data.bodik.jp/dataset/472018_ribiyou, CC BY 4.0)
     - Created by processing the Hamamatsu City barbershop, beauty salon and cleaning facility registries in the Shizuoka Prefecture Open Data Catalog (https://opendata.pref.shizuoka.jp/, CC BY)
     - Created by processing the Nagoya City list of beauty salons (https://www.city.nagoya.jp/kenkofukushi/eisei/1014926/1015506/1015507.html, CC BY 4.0)
     - Created by processing the Kumamoto City Open Data lists of barbershops, beauty salons and cleaning facilities (https://www.city.kumamoto.jp/dynamic/opendata/pub/default.aspx?c_id=38, CC BY 4.0)
     - Created by processing the Nagoya City list of lodging facilities (https://www.city.nagoya.jp/kenkofukushi/eisei/1014926/1015508/1015513.html, CC BY 4.0)
+    - Adapted from the Fukui City lists of barbershops, beauty salons and cleaning facilities (https://www.city.fukui.lg.jp/fukusi/eisei/kankyo/p070518.html). The adapted Fukui City data is distributed under the same CC BY-SA terms (https://www.city.fukui.lg.jp/sisei/kohou/hp/site-p.html).
     - Created by processing the Osaka City list of lodging facilities (https://www.city.osaka.lg.jp/kenko/page/0000382418.html, CC BY 4.0)
 topics:
   - 理容所
@@ -59,6 +63,12 @@ licenses:
     attribution_required: true
     commercial_use: true
     share_alike: false
+  - id: CC-BY-SA
+    title: クリエイティブ・コモンズ 表示・継承（バージョンの指定なし）
+    url: https://www.city.fukui.lg.jp/sisei/kohou/hp/site-p.html
+    attribution_required: true
+    commercial_use: true
+    share_alike: true
   - id: Hokkaido-Attribution
     title: 北海道（千歳・岩内保健所）出所明示
     url: https://www.pref.hokkaido.lg.jp/kz/dxs/opendata/hokkaido_od_kiyaku.html
@@ -85,6 +95,9 @@ sources:
   - id: bodik
     title: BODIK オープンデータカタログ
     url: https://data.bodik.jp/
+  - id: naha_city
+    title: 那覇市 理容所・美容所開設施設一覧
+    url: https://data.bodik.jp/dataset/472018_ribiyou
   - id: hamamatsu
     title: 静岡県オープンデータカタログ（浜松市）
     url: https://opendata.pref.shizuoka.jp/
@@ -196,6 +209,9 @@ sources:
   - id: matsuyama
     title: 松山市 生活衛生施設一覧
     url: https://www.city.matsuyama.ehime.jp/shisei/opendata/metadata/
+  - id: fukui_city
+    title: 福井市 環境衛生関係施設一覧
+    url: https://www.city.fukui.lg.jp/fukusi/eisei/kankyo/p070518.html
   - id: kochi_city
     title: 高知市 生活衛生施設一覧
     url: https://www.city.kochi.kochi.jp/soshiki/36/opendata.html
@@ -251,6 +267,10 @@ contributors:
   - id: yokohama
     title: 横浜市
     url: https://www.city.yokohama.lg.jp/
+    roles: [rightsHolder]
+  - id: naha_city
+    title: 那覇市
+    url: https://data.bodik.jp/dataset/472018_ribiyou
     roles: [rightsHolder]
   - id: osaka
     title: 大阪府
@@ -431,6 +451,10 @@ contributors:
   - id: matsuyama
     title: 松山市
     url: https://www.city.matsuyama.ehime.jp/shisei/opendata/metadata/
+    roles: [rightsHolder]
+  - id: fukui_city
+    title: 福井市
+    url: https://www.city.fukui.lg.jp/fukusi/eisei/kankyo/p070518.html
     roles: [rightsHolder]
   - id: kochi_city
     title: 高知市

@@ -17,6 +17,7 @@
 | [BODIK](https://data.bodik.jp/) 静岡市・福岡市・大津市 | 各市 | 理容所・美容所・クリーニング所 | CC BY |
 | [BODIK](https://data.bodik.jp/) 寝屋川市・四日市市・船橋市・目黒区・大分市・長崎市・鹿角市 | 各市区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
 | [BODIK](https://data.bodik.jp/) 豊田市・横須賀市・豊中市 | 各市 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| [BODIK 那覇市 理容所・美容所開設施設一覧](https://data.bodik.jp/dataset/472018_ribiyou) | 那覇市 | 理容所・美容所（各ファイルの表題に基準日がある一覧） | CC BY 4.0 |
 | [BODIK 北九州市](https://data.bodik.jp/organization/401005) | 北九州市 | 理容所・美容所 | CC BY |
 | [BODIK 前橋市](https://data.bodik.jp/dataset/102016_eiseikensa02) | 前橋市（事業者の希望で非掲載の施設を除く） | 理容所・美容所・クリーニング所 | CC BY 2.1 日本 |
 | [静岡県オープンデータカタログ](https://opendata.pref.shizuoka.jp/) 浜松市 | 浜松市 | 理容所・美容所・クリーニング所 | CC BY |
@@ -56,6 +57,7 @@
 | [福山市](https://data.city.fukuyama.hiroshima.jp/dataset/licensed_env) | 福山市 | 理容所・美容所・クリーニング所 | CC BY |
 | 愛媛県 | 愛媛県（松山市を除く） | [理容所](https://www.pref.ehime.jp/opendata-catalog/dataset/2308.html)・[美容所](https://www.pref.ehime.jp/opendata-catalog/dataset/2309.html)・[クリーニング所](https://www.pref.ehime.jp/opendata-catalog/dataset/2310.html) | CC BY 4.0 |
 | 松山市 | 松山市 | [理容所](https://www.city.matsuyama.ehime.jp/shisei/opendata/metadata/riyoushozensisetu.html)・[美容所](https://www.city.matsuyama.ehime.jp/shisei/opendata/metadata/biyoushozensisetu.html)・[クリーニング所](https://www.city.matsuyama.ehime.jp/shisei/opendata/metadata/cleaningzensisetu.html) | CC BY 4.0 |
+| [福井市 環境衛生関係施設一覧](https://www.city.fukui.lg.jp/fukusi/eisei/kankyo/p070518.html) | 福井市 | 理容所・美容所・クリーニング所 | [CC BY-SA（表示・継承）](https://www.city.fukui.lg.jp/sisei/kohou/hp/site-p.html)。福井市の一覧を加工した部分も同じ条件で配布します。 |
 | [高知市](https://www.city.kochi.kochi.jp/soshiki/36/opendata.html) | 高知市 | 理容所・美容所 | CC BY 4.0 |
 | [千代田区](https://www.city.chiyoda.lg.jp/koho/kurashi/kankyoese/egyo/shisetsu.html) | 千代田区 | 理容所・美容所・クリーニング所 | CC BY 2.1 日本 |
 | [文京区](https://catalog.data.metro.tokyo.lg.jp/organization/t131059) | 文京区 | 理容所・美容所・クリーニング所 | CC BY 4.0 |

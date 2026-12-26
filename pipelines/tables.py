@@ -244,15 +244,15 @@ def latest_full(resources: list[dict]) -> dict | None:
     )
 
 
-def pace_bodik(url: str) -> None:
-    """同じカタログへ短時間にリクエストを集中させない"""
-    if urlsplit(url).hostname == "data.bodik.jp":
+def pace_download(url: str) -> None:
+    """同じ配布元へ短時間にリクエストを集中させない"""
+    if urlsplit(url).hostname in ("data.bodik.jp", "www.city.fukui.lg.jp"):
         time.sleep(2)
 
 
 def bodik_resources(package: str, user_agent: str) -> list[dict]:
     url = f"{BODIK_API}/action/package_show?id={quote(package)}"
-    pace_bodik(url)
+    pace_download(url)
     return json.loads(fetch(url, user_agent=user_agent))["result"]["resources"]
 
 

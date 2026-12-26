@@ -889,6 +889,48 @@ def shimane_registers(matsue: bool) -> list[tuple[str, str, Reader]]:
     return list(found.values())
 
 
+def naha_city() -> list[tuple[str, str, Reader]]:
+    """ファイルの表題から業種と基準日を確認し、月別の新規分を除く。"""
+    names = {"理容所開設施設一覧": "理容", "美容所開設施設一覧": "美容"}
+    files = bodik_grouped("那覇市", "沖縄県", "472018_ribiyou", names)
+
+    def dated_rows(name: str, reader: Reader, path: Path) -> Iterator[dict]:
+        rows = tables.excel_rows(path)
+        try:
+            title = re.sub(r"\s+", "", str(next(rows, [None])[0]))
+        finally:
+            rows.close()
+        day = register_date(title)
+        if not day or not re.fullmatch(rf"{name}（令和\d+年\d+月\d+日時点）", title):
+            raise SystemExit(f"那覇市: {name}の基準日を確認できない")
+        for row in reader(path):
+            yield row | {"as_of_date": day}
+
+    return [
+        (url, page, partial(dated_rows, name, reader))
+        for name, (url, page, reader) in zip(names, files(), strict=True)
+    ]
+
+
+def fukui_city() -> list[tuple[str, str, Reader]]:
+    """各ブックには過去の月もあるため、表題の基準月と同じシートだけを読む。"""
+    page = "https://www.city.fukui.lg.jp/fukusi/eisei/kankyo/p070518.html"
+    links = full_list_links(page)
+    files = []
+    for kind in KINDS.values():
+        for url, title, _, day in links:
+            if title.startswith(f"{kind}施設一覧") and day:
+                reader = table_reader(
+                    kind, "福井市", "福井県", "福井市", as_of=day,
+                    sheet_name=f"R{day.year - 2018}.{day.month}月末",
+                )
+                files.append((url, page, require_facilities(reader, url)))
+                break
+        else:
+            raise SystemExit(f"{page}: {kind}の全件一覧が見つからない")
+    return files
+
+
 def kochi_city() -> list[tuple[str, str, Reader]]:
     # 追加情報にも全件と同じ「一覧（…現在）」というリンク名が使われる。
     page = "https://www.city.kochi.kochi.jp/soshiki/36/opendata.html"
@@ -1074,6 +1116,7 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
         "三重県", "CC-BY-4.0",
         bodik_permits("三重県", "三重県", {"240001_ryokan": "旅館"}),
     ),
+    "naha_city": ("那覇市", "CC-BY-4.0", naha_city),
     "naha_city_lodging": (
         "那覇市", "CC-BY-4.0",
         bodik_permits("那覇市", "沖縄県", {"472018_ryokangyo": "旅館"}, city="那覇市"),
@@ -1486,6 +1529,7 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
             )
         ],
     ),
+    "fukui_city": ("福井市", "CC-BY-SA", fukui_city),
     "kochi_city": ("高知市", "CC-BY-4.0", kochi_city),
     "chiyoda": (
         "千代田区", "CC-BY-2.1-JP", partial(chiyoda.files, page_links, to_date, phone_number)
@@ -1551,7 +1595,7 @@ def download_lists() -> None:
                 if source_id in ("kyoto_city", "shimane", "matsue"):
                     suffix = ".xlsx"
                 path = Path(tmp) / f"{source_id}_{i}{suffix}"
-                tables.pace_bodik(url)
+                tables.pace_download(url)
                 if source_id == "kyoto_city":
                     source = fetch_kyoto_file(url, path)
                 elif source_id in SNAPSHOTS:
