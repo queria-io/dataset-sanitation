@@ -889,6 +889,40 @@ def shimane_registers(matsue: bool) -> list[tuple[str, str, Reader]]:
     return list(found.values())
 
 
+def naha_city() -> list[tuple[str, str, Reader]]:
+    """ファイルの表題から業種と基準日を確認し、月別の新規分を除く。"""
+    package = "472018_ribiyou"
+    page = f"https://data.bodik.jp/dataset/{package}"
+    resources = tables.bodik_resources(package, USER_AGENT)
+
+    def dated_rows(kind: str, path: Path) -> Iterator[dict]:
+        book = openpyxl.load_workbook(path, read_only=True, data_only=True)
+        try:
+            sheet = book.worksheets[0]
+            sheet_name = sheet.title
+            title = re.sub(r"\s+", "", str(sheet["A1"].value))
+        finally:
+            book.close()
+        day = register_date(title)
+        name = f"{kind}開設施設一覧"
+        if not day or not re.fullmatch(rf"{name}（令和\d+年\d+月\d+日時点）", title):
+            raise SystemExit(f"那覇市: {name}の基準日を確認できない")
+        reader = table_reader(kind, "那覇市", "沖縄県", "那覇市", as_of=day, sheet_name=sheet_name)
+        yield from reader(path)
+
+    files = []
+    for kind in ("理容所", "美容所"):
+        name = f"{kind}開設施設一覧"
+        resource = tables.latest_full(
+            [r for r in resources if (r.get("name") or "").strip() == name]
+        )
+        if resource is None:
+            raise SystemExit(f"{package}: {name} が見つからない")
+        reader = require_facilities(partial(dated_rows, kind), f"{package}: {name}")
+        files.append((resource["url"], page, reader))
+    return files
+
+
 def kochi_city() -> list[tuple[str, str, Reader]]:
     # 追加情報にも全件と同じ「一覧（…現在）」というリンク名が使われる。
     page = "https://www.city.kochi.kochi.jp/soshiki/36/opendata.html"
@@ -1074,6 +1108,7 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
         "三重県", "CC-BY-4.0",
         bodik_permits("三重県", "三重県", {"240001_ryokan": "旅館"}),
     ),
+    "naha_city": ("那覇市", "CC-BY-4.0", naha_city),
     "naha_city_lodging": (
         "那覇市", "CC-BY-4.0",
         bodik_permits("那覇市", "沖縄県", {"472018_ryokangyo": "旅館"}, city="那覇市"),

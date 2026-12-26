@@ -1,12 +1,66 @@
 from datetime import date
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
+
+import openpyxl
 
 from pipelines import lists
 
 
 class CityRegisterTests(TestCase):
+    def test_naha_skips_monthly_sheet_after_full_list(self):
+        resources = [
+            {"name": f"{kind}開設施設一覧", "format": "XLSX", "url": f"https://example.org/{i}.xlsx"}
+            for i, kind in enumerate(("理容所", "美容所"))
+        ]
+        with patch.object(lists.tables, "bodik_resources", return_value=resources):
+            reader = lists.naha_city()[0][2]
+        book = openpyxl.Workbook()
+        book.active.title = "全件"
+        for sheet, title in (
+            (book.active, "理容所開設施設一覧（令和8年11月30日時点）"),
+            (book.create_sheet("新規"), "理容所新規開設施設一覧（令和8年11月分）"),
+        ):
+            sheet.append([title])
+            sheet.append(["施設名称", "施設住所"])
+            sheet.append([sheet.title, "那覇市○○町"])
+        book.active = 1
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "barber.xlsx"
+            book.save(path)
+            self.assertEqual([r["name"] for r in reader(path)], ["全件"])
+
+    def test_naha_uses_each_workbook_date_and_rejects_new_openings(self):
+        resources = [
+            {"name": name, "format": "XLSX", "url": f"https://example.org/{i}.xlsx"}
+            for i, name in enumerate(("美容所開設施設一覧", "理容所開設施設一覧", "理容所新規施設一覧"))
+        ]
+        with patch.object(lists.tables, "bodik_resources", return_value=resources):
+            files = lists.naha_city()
+        self.assertEqual([Path(url).name for url, _, _ in files], ["1.xlsx", "0.xlsx"])
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "facilities.xlsx"
+            book = openpyxl.Workbook()
+            sheet = book.active
+            sheet.append(["表題"])
+            sheet.append(["確認番号", "確認年月日", "施設名称", "施設住所", "開設者氏名"])
+            sheet.append(["第1号", "S33. 8.12", "店舗", "那覇市○○町", "除外"])
+            for month, (kind, (_, _, reader)) in enumerate(zip(("理容所", "美容所"), files), 1):
+                sheet["A1"] = f"{kind}開設施設一覧（令和8年{month}月1日時点）"
+                book.save(path)
+                row, = reader(path)
+                self.assertEqual(row["as_of_date"], date(2026, month, 1))
+                self.assertEqual(row["confirmed_date"], date(1958, 8, 12))
+                self.assertEqual(row["facility_type"], kind)
+                self.assertEqual(row["address"], "沖縄県那覇市○○町")
+                self.assertNotIn("除外", row.values())
+            sheet["A1"] = "美容所新規開設施設一覧（令和8年2月1日時点）"
+            book.save(path)
+            with self.assertRaisesRegex(SystemExit, "基準日"):
+                list(reader(path))
+
     def test_selects_latest_full_list_and_tolerates_unclosed_title(self):
         page = "https://example.org/opendata/detail"
         html = """
