@@ -10,6 +10,44 @@ from pipelines import lists
 
 
 class CityRegisterTests(TestCase):
+    def test_naha_skips_monthly_sheet_after_full_list(self):
+        resources = [
+            {"name": f"{kind}開設施設一覧", "format": "XLSX", "url": f"https://example.org/{i}.xlsx"}
+            for i, kind in enumerate(("理容所", "美容所"))
+        ]
+        with patch.object(lists.tables, "bodik_resources", return_value=resources):
+            reader = lists.naha_city()[0][2]
+        book = openpyxl.Workbook()
+        book.active.title = "全件"
+        for sheet, title in (
+            (book.active, "理容所開設施設一覧（令和8年11月30日時点）"),
+            (book.create_sheet("新規"), "理容所新規開設施設一覧（令和8年11月分）"),
+        ):
+            sheet.append([title])
+            sheet.append(["施設名称", "施設住所"])
+            sheet.append([sheet.title, "那覇市○○町"])
+        book.active = 1
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "barber.xlsx"
+            book.save(path)
+            self.assertEqual([r["name"] for r in reader(path)], ["全件"])
+
+    def test_fukui_selects_latest_date_per_kind_with_undated_excel_link(self):
+        html = """
+            <a href="guide.xlsx">利用案内</a>
+            <a href="undated.xlsx">理容所施設一覧</a>
+            <a href="old.xlsx">理容所施設一覧（令和8年10月末日現在）</a>
+            <a href="beauty.xlsx">美容所施設一覧（令和8年10月末日現在）</a>
+            <a href="barber.xlsx">理容所施設一覧（令和8年11月末日現在）</a>
+            <a href="laundry.xlsx">クリーニング所施設一覧（令和8年11月末日現在）</a>
+        """
+        with patch.object(lists, "fetch", return_value=html.encode()):
+            files = lists.fukui_city()
+        self.assertEqual(
+            [Path(url).name for url, _, _ in files],
+            ["barber.xlsx", "beauty.xlsx", "laundry.xlsx"],
+        )
+
     def test_naha_uses_each_workbook_date_and_rejects_new_openings(self):
         resources = [
             {"name": name, "format": "XLSX", "url": f"https://example.org/{i}.xlsx"}

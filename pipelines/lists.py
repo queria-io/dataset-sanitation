@@ -891,25 +891,36 @@ def shimane_registers(matsue: bool) -> list[tuple[str, str, Reader]]:
 
 def naha_city() -> list[tuple[str, str, Reader]]:
     """ファイルの表題から業種と基準日を確認し、月別の新規分を除く。"""
-    names = {"理容所開設施設一覧": "理容", "美容所開設施設一覧": "美容"}
-    files = bodik_grouped("那覇市", "沖縄県", "472018_ribiyou", names)
+    package = "472018_ribiyou"
+    page = f"https://data.bodik.jp/dataset/{package}"
+    resources = tables.bodik_resources(package, USER_AGENT)
 
-    def dated_rows(name: str, reader: Reader, path: Path) -> Iterator[dict]:
-        rows = tables.excel_rows(path)
+    def dated_rows(kind: str, path: Path) -> Iterator[dict]:
+        book = openpyxl.load_workbook(path, read_only=True, data_only=True)
         try:
-            title = re.sub(r"\s+", "", str(next(rows, [None])[0]))
+            sheet = book.worksheets[0]
+            sheet_name = sheet.title
+            title = re.sub(r"\s+", "", str(sheet["A1"].value))
         finally:
-            rows.close()
+            book.close()
         day = register_date(title)
+        name = f"{kind}開設施設一覧"
         if not day or not re.fullmatch(rf"{name}（令和\d+年\d+月\d+日時点）", title):
             raise SystemExit(f"那覇市: {name}の基準日を確認できない")
-        for row in reader(path):
-            yield row | {"as_of_date": day}
+        reader = table_reader(kind, "那覇市", "沖縄県", "那覇市", as_of=day, sheet_name=sheet_name)
+        yield from reader(path)
 
-    return [
-        (url, page, partial(dated_rows, name, reader))
-        for name, (url, page, reader) in zip(names, files(), strict=True)
-    ]
+    files = []
+    for kind in ("理容所", "美容所"):
+        name = f"{kind}開設施設一覧"
+        resource = tables.latest_full(
+            [r for r in resources if (r.get("name") or "").strip() == name]
+        )
+        if resource is None:
+            raise SystemExit(f"{package}: {name} が見つからない")
+        reader = require_facilities(partial(dated_rows, kind), f"{package}: {name}")
+        files.append((resource["url"], page, reader))
+    return files
 
 
 def fukui_city() -> list[tuple[str, str, Reader]]:
@@ -918,16 +929,18 @@ def fukui_city() -> list[tuple[str, str, Reader]]:
     links = full_list_links(page)
     files = []
     for kind in KINDS.values():
-        for url, title, _, day in links:
-            if title.startswith(f"{kind}施設一覧") and day:
-                reader = table_reader(
-                    kind, "福井市", "福井県", "福井市", as_of=day,
-                    sheet_name=f"R{day.year - 2018}.{day.month}月末",
-                )
-                files.append((url, page, require_facilities(reader, url)))
-                break
-        else:
+        candidates = [
+            (day, url) for url, title, _, day in links
+            if day is not None and title.startswith(f"{kind}施設一覧")
+        ]
+        if not candidates:
             raise SystemExit(f"{page}: {kind}の全件一覧が見つからない")
+        day, url = max(candidates, key=lambda item: item[0])
+        reader = table_reader(
+            kind, "福井市", "福井県", "福井市", as_of=day,
+            sheet_name=f"R{day.year - 2018}.{day.month}月末",
+        )
+        files.append((url, page, require_facilities(reader, url)))
     return files
 
 
