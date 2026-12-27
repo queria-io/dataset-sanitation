@@ -61,6 +61,36 @@ class CityRegisterTests(TestCase):
             with self.assertRaisesRegex(SystemExit, "基準日"):
                 list(reader(path))
 
+    def test_shizuoka_retains_facilities_without_publishing_personal_names(self):
+        page = "https://opendata.pref.shizuoka.jp/dataset/11263.html"
+        html = """
+            <a href="クリーニング所開設届出施設一覧（令和８年11月30日時点）.csv">ダウンロード</a>
+            <a href="クリーニング所開設届出施設一覧（令和８年10月31日時点）.csv">ダウンロード</a>
+            <a href="クリーニング所新規開設届出施設一覧（令和８年12月31日時点）.csv">ダウンロード</a>
+        """
+        with patch.object(lists, "fetch", return_value=html.encode()):
+            [(url, _, read)] = lists.linked_files(
+                page, {"クリーニング": "クリーニング所開設届出施設一覧"},
+                "静岡県", "静岡県", personal_name_column="開設者氏名",
+            )
+        self.assertIn("11月30日", url)
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "facilities.csv"
+            csv = """クリーニング所
+クリーニング所名称,クリーニング所所在地,クリーニング所電話番号,開設者氏名,種別,確認年月日,確認番号
+○○クリーニング,○○市中央1-2-3,012-345-6789,甲 乙,取次所,昭和55年4月1日,第1号
+甲乙,○○市中央1-2-4,,甲 乙,取次所,令和8年10月1日,第2号
+株式会社○○,○○市中央1-2-5,,株式会社○○,取次所,,第3号
+○○取次,○○市中央1-2-6,,甲乙,無店舗取次所,,第4号
+"""
+            path.write_bytes(csv.encode("cp932"))
+            rows = list(read(path))
+        self.assertEqual([row["name"] for row in rows], ["○○クリーニング", "株式会社○○"])
+        self.assertNotIn("owner", rows[0])
+        self.assertEqual(rows[0]["as_of_date"], date(2026, 11, 30))
+        self.assertEqual(rows[0]["confirmed_date"], date(1980, 4, 1))
+        self.assertEqual(rows[0]["phone"], "012-345-6789")
+
     def test_selects_latest_full_list_and_tolerates_unclosed_title(self):
         page = "https://example.org/opendata/detail"
         html = """

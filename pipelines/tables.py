@@ -9,6 +9,7 @@ import io
 import json
 import re
 import time
+import unicodedata
 from collections.abc import Iterator
 from datetime import date, timedelta
 from pathlib import Path
@@ -37,6 +38,7 @@ HEADERS = {
         "営業所屋号",
         "理容所名称",
         "美容所名称",
+        "クリーニング所名称",
         "理容所の名称",
         "美容所の名称",
         "クリーニング所の名称",
@@ -48,6 +50,7 @@ HEADERS = {
         "②営業所所在地",
         "理容所所在地",
         "美容所所在地",
+        "クリーニング所所在地",
         "クリーニング所在地",
         "営業所所在地（移動理容所は営業区域と車両保管場所）",
         "営業所所在地（移動美容所は営業区域と車両保管場所）",
@@ -78,6 +81,9 @@ HEADERS = {
         "施設TEL",
         "施設ＴＥＬ",
         "営業所電話番号",
+        "理容所電話番号",
+        "美容所電話番号",
+        "クリーニング所電話番号",
     ),
     "confirmed_date": (
         "⑤許可年月日",
@@ -137,6 +143,10 @@ HEADERS = {
     ),
     "industry": ("種類", "業種"),
 }
+CORPORATE_NAME = re.compile(
+    r"株式会社|有限会社|合同会社|合資会社|合名会社|一般社団法人|公益社団法人|"
+    r"社会福祉法人|学校法人|医療法人|事業協同組合|\(株\)|\(有\)"
+)
 EXCEL_EPOCH = date(1899, 12, 30)
 NOT_FULL = re.compile(r"(新規|廃止|廃業|承継|変更)(施設|届出|開設|許可|一覧|（|】)")
 
@@ -191,7 +201,12 @@ def excel_rows(path: Path, sheet_name: str | None = None) -> Iterator[list]:
         workbook.close()
 
 
-def records(path: Path | ZipPath, sheet_name: str | None = None) -> Iterator[dict]:
+def records(
+    path: Path | ZipPath,
+    sheet_name: str | None = None,
+    *,
+    personal_name_column: str | None = None,
+) -> Iterator[dict]:
     """見出しの名前を出力の列名に置き換えた dict を返す。見出しの無いシート・ファイルは何も返さない"""
     rows = (
         excel_rows(path, sheet_name)
@@ -199,6 +214,7 @@ def records(path: Path | ZipPath, sheet_name: str | None = None) -> Iterator[dic
         else csv_rows(path)
     )
     columns = None
+    owner_index = None
     for row in rows:
         names = [key(c) for c in row]
         found = {
@@ -209,8 +225,17 @@ def records(path: Path | ZipPath, sheet_name: str | None = None) -> Iterator[dic
         }
         if "name" in found and "address" in found:
             columns = found
+            if personal_name_column is not None:
+                if personal_name_column not in names:
+                    raise ValueError(f"{path.name}: {personal_name_column}の列が見つからない")
+                owner_index = names.index(personal_name_column)
             continue
         if columns and any(c not in (None, "") for c in row):
+            if owner_index is not None and owner_index < len(row) and columns["name"] < len(row):
+                owner = key(unicodedata.normalize("NFKC", str(row[owner_index] or "")))
+                name = key(unicodedata.normalize("NFKC", str(row[columns["name"]] or "")))
+                if owner and owner in name and not CORPORATE_NAME.search(owner):
+                    continue
             yield {
                 field: row[i] if i < len(row) else None for field, i in columns.items()
             }

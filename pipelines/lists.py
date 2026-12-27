@@ -16,6 +16,7 @@ import json
 import logging
 import re
 import tempfile
+import time
 import zipfile
 from collections.abc import Callable, Iterator
 from datetime import date, datetime, timezone
@@ -338,11 +339,12 @@ def table_reader(
     include_address_detail: bool = False,
     sheet_name: str | None = None,
     use_industry_as_form: bool = False,
+    personal_name_column: str | None = None,
 ) -> Reader:
     """指定した業種を読む。kind が None の場合は行の業種から判定する"""
 
     def reader(path: Path | zipfile.Path) -> Iterator[dict]:
-        for r in tables.records(path, sheet_name):
+        for r in tables.records(path, sheet_name, personal_name_column=personal_name_column):
             name = clean(r.get("name"))
             address = clean(r.get("address"))
             form = clean(r.get("business_form"))
@@ -398,7 +400,8 @@ KINDS = {"理容": "理容所", "美容": "美容所", "クリーニング": "�
 
 def file_links(page: str) -> list[tuple[str, str]]:
     """直接配布する一覧の URL と表示名。"""
-    html = tables.decode(fetch(page, user_agent=USER_AGENT))
+    options = {"retries": 0} if urlsplit(page).hostname == "opendata.pref.shizuoka.jp" else {}
+    html = tables.decode(fetch(page, user_agent=USER_AGENT, **options))
     links = []
     for attrs, body in re.findall(r"<a\s+([^>]+)>(.*?)</a\s*>", html, re.I | re.S):
         href = re.search(r"""(?:^|\s)href\s*=\s*["']([^"']+)["']""", attrs)
@@ -447,6 +450,7 @@ def linked_files(
     city: str | None = None,
     include_address_detail: bool = False,
     area_code: str | None = None,
+    personal_name_column: str | None = None,
 ) -> list[tuple[str, str, Reader]]:
     """全件一覧を業種ごとに差し替える、または新しい順に並べる掲載ページ。"""
     links = full_list_links(page)
@@ -457,6 +461,7 @@ def linked_files(
                 reader = table_reader(
                     KINDS[kind] if kind else None, jurisdiction, prefecture, city,
                     area_code=area_code, as_of=as_of, include_address_detail=include_address_detail,
+                    personal_name_column=personal_name_column,
                 )
                 files.append((url, page, require_facilities(reader, url)))
                 break
@@ -632,6 +637,22 @@ def hamamatsu() -> list[tuple[str, str, Reader]]:
         )
         for name, (kind, package) in HAMAMATSU.items()
     ]
+
+
+SHIZUOKA_REGISTERS = {"理容": 11261, "美容": 11262, "クリーニング": 11263}
+
+
+def shizuoka_prefecture() -> list[tuple[str, str, Reader]]:
+    """静岡県の全件一覧。静岡市と浜松市はそれぞれの市が別に公開する。"""
+    files = []
+    for kind, package in SHIZUOKA_REGISTERS.items():
+        time.sleep(4)
+        page = f"https://opendata.pref.shizuoka.jp/dataset/{package}.html"
+        files.extend(linked_files(
+            page, {kind: f"{KINDS[kind]}開設届出施設一覧"},
+            "静岡県", "静岡県", personal_name_column="開設者氏名",
+        ))
+    return files
 
 
 NAGOYA_PAGE = "https://www.city.nagoya.jp/kenkofukushi/eisei/1014926/1015506/1015507.html"
@@ -1079,6 +1100,7 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
     "yokohama": ("横浜市", "CC-BY-4.0", yokohama),
     "gifu": ("岐阜県・岐阜市", "CC-BY-2.0", gifu),
     "hamamatsu": ("浜松市", "CC-BY", hamamatsu),
+    "shizuoka_prefecture": ("静岡県", "CC-BY", shizuoka_prefecture),
     "nagoya_city": ("名古屋市", "CC-BY-4.0", nagoya),
     "kumamoto_city": ("熊本市", "CC-BY-4.0", kumamoto),
     "osaka_city_lodging": ("大阪市", "CC-BY-4.0", osaka_city_lodging),
@@ -1587,7 +1609,10 @@ def download_lists() -> None:
                     suffix = ".xlsx"
                 path = Path(tmp) / f"{source_id}_{i}{suffix}"
                 tables.pace_bodik(url)
-                if source_id == "kyoto_city":
+                if source_id == "shizuoka_prefecture":
+                    time.sleep(4)
+                    source = fetch_file(url, path, user_agent=USER_AGENT, timeout=120, retries=0)
+                elif source_id == "kyoto_city":
                     source = fetch_kyoto_file(url, path)
                 elif source_id in SNAPSHOTS:
                     source = fetch_snapshot(source_id, url, path)
