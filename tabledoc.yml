@@ -37,19 +37,33 @@ description:
     - Created by processing the Nagoya City list of lodging facilities (https://www.city.nagoya.jp/kenkofukushi/eisei/1014926/1015508/1015513.html, CC BY 4.0)
     - Created by processing the Osaka City list of lodging facilities (https://www.city.osaka.lg.jp/kenko/page/0000382418.html, CC BY 4.0)
 topics:
-  - 理容所
-  - 美容所
-  - 理容室
-  - 美容室
-  - クリーニング所
-  - 旅館
-  - ホテル
-  - 簡易宿所
-  - 公衆浴場
-  - 興行場
-  - 生活衛生
-  - 保健所
-  - 店舗
+  ja:
+    - 理容所
+    - 美容所
+    - 理容室
+    - 美容室
+    - クリーニング所
+    - 旅館
+    - ホテル
+    - 簡易宿所
+    - 公衆浴場
+    - 興行場
+    - 生活衛生
+    - 保健所
+    - 店舗
+  en:
+    - barber shops
+    - beauty salons
+    - hair salons
+    - dry cleaners
+    - ryokan
+    - hotels
+    - hostels and guesthouses
+    - public baths
+    - entertainment venues
+    - environmental health
+    - public health centers
+    - stores
 language: ja
 licenses:
   - CC-BY-4.0
