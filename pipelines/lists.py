@@ -960,8 +960,14 @@ def naha_city() -> list[tuple[str, str, Reader]]:
             book.close()
         day = register_date(title)
         name = f"{kind}開設施設一覧"
-        if not day or not re.fullmatch(rf"{name}（令和\d+年\d+月\d+日時点）", title):
+        heading = re.fullmatch(r"(理容所|美容所)開設施設一覧（令和\d+年\d+月\d+日時点）", title)
+        if not day or heading is None:
             raise SystemExit(f"那覇市: {name}の基準日を確認できない")
+        if heading[1] != kind:
+            # 表題の業種に誤記がある場合は、シート名と業種列の両方を確認する。
+            industries = {clean(row.get("industry")) for row in tables.records(path, sheet_name)}
+            if sheet_name != kind or industries != {kind}:
+                raise SystemExit(f"那覇市: {name}の業種を確認できない")
         reader = table_reader(kind, "那覇市", "沖縄県", "那覇市", as_of=day, sheet_name=sheet_name)
         yield from reader(path)
 
