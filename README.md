@@ -49,6 +49,7 @@
 | [八王子市](https://www.city.hachioji.tokyo.jp/kurashi/hoken/007/018/003/p035140.html) | 八王子市 | 理容所・美容所・クリーニング所 | CC BY |
 | [川崎市](https://www.city.kawasaki.jp/350/page/0000120745.html) | 川崎市 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
 | [藤沢市](https://www.city.fujisawa.kanagawa.jp/seiei/kankyouopendate.html) | 藤沢市 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| 富山県 | 富山県（富山市を除く） | [理容所](https://ckan.tdcp.pref.toyama.jp/dataset/list-of-licensed-barber-shops)・[美容所](https://ckan.tdcp.pref.toyama.jp/dataset/list-of-licensed-beauty-salons)・[クリーニング所](https://ckan.tdcp.pref.toyama.jp/dataset/list-of-licensed-cleaning-facilities) | CC0 1.0 |
 | 富山市 | 富山市 | [理容所](https://opdt.city.toyama.lg.jp/dataset/seikatsu-eisei02)・[美容所](https://opdt.city.toyama.lg.jp/dataset/seikatsu-eisei03)・[クリーニング所](https://opdt.city.toyama.lg.jp/dataset/seikatsu-eisei06) | CC BY |
 | [長野市](https://www.city.nagano.nagano.jp/n023500/contents/p004876.html) | 長野市 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
 | [京都市](https://data.city.kyoto.lg.jp/dataset/00530/?page=1) | 京都市 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
@@ -107,6 +108,7 @@ ORDER BY salons DESC;
 - 配布元ごとに、取得した時点で最新の全件一覧を読みます。一覧の更新は配布元によって毎月から年 1 回までまちまちです（`as_of_date`）
 - 一覧に載るのは届出をして使用の確認を受けた施設（旅館業・公衆浴場・興行場は営業の許可を受けた施設）です。廃止の届出が出ていない閉店した施設が残ることがあります
 - 港区・中野区は、区のサーバーから GitHub Actions で取得できないため、日本の回線で取得したファイルを [assets.queria.io](https://assets.queria.io) に置いて読みます。`registry.source_files` の `url` と `retrieved_at` は区のサーバーから取得したときのものです
+- 富山県は、県の掲載ページで確認した2026年3月31日時点のExcelを配布URLから取得します。次の全件一覧が出たら、`pipelines/lists.py` の配布URLと基準日を更新します
 - 緯度経度と市区町村コード（`latitude`・`longitude`・`city_code`）は、所在地から [Queria の geocoder](https://geocoder.queria.io) で求めたものです。`geocoding_level` が `city` の行は市区町村の代表点です
 
 ## 港区・中野区のファイルの置き直し

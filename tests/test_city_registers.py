@@ -10,6 +10,31 @@ from pipelines import lists
 
 
 class CityRegisterTests(TestCase):
+    def test_naha_checks_sheet_and_industry_when_workbook_heading_has_the_wrong_kind(self):
+        resources = [
+            {"name": f"{kind}開設施設一覧", "format": "XLSX", "url": f"https://example.org/{i}.xlsx"}
+            for i, kind in enumerate(("理容所", "美容所"))
+        ]
+        with patch.object(lists.tables, "bodik_resources", return_value=resources):
+            _, _, reader = lists.naha_city()[0]
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "barber.xlsx"
+            book = openpyxl.Workbook()
+            sheet = book.active
+            sheet.title = "理容所"
+            sheet.append(["美容所開設施設一覧（令和8年12月28日時点）"])
+            sheet.append(["業種", "施設名称", "施設住所"])
+            sheet.append(["理容所", "○○店", "那覇市○○町"])
+            book.save(path)
+            [row] = reader(path)
+            self.assertEqual(row["facility_type"], "理容所")
+            self.assertEqual(row["as_of_date"], date(2026, 12, 28))
+
+            sheet.append(["美容所", "○○支店", "那覇市○○町"])
+            book.save(path)
+            with self.assertRaisesRegex(SystemExit, "業種"):
+                list(reader(path))
+
     def test_naha_skips_monthly_sheet_after_full_list(self):
         resources = [
             {"name": f"{kind}開設施設一覧", "format": "XLSX", "url": f"https://example.org/{i}.xlsx"}

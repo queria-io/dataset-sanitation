@@ -23,6 +23,7 @@ from datetime import date, datetime, timezone
 from functools import cache, partial
 from html import unescape
 from pathlib import Path
+from unicodedata import normalize as normalize_unicode
 from urllib.parse import quote, unquote, urlencode, urljoin, urlsplit
 from urllib.request import Request
 
@@ -833,6 +834,60 @@ def reiwa_month_end(text: str) -> date | None:
     return None
 
 
+
+TOYAMA_PREFECTURE_CATALOG = "https://ckan.tdcp.pref.toyama.jp"
+TOYAMA_PREFECTURE_AS_OF = date(2026, 3, 31)
+# 公式カタログに載る配布URL。GitHub ActionsからはカタログAPIを取得できない。
+TOYAMA_PREFECTURE_REGISTERS = (
+    (
+        "list-of-licensed-barber-shops",
+        "理容所",
+        "https://toyama-pref.box.com/shared/static/mjagm4paqdks4j7zhl1krdvp2wp4bc49.xlsx",
+    ),
+    (
+        "list-of-licensed-beauty-salons",
+        "美容所",
+        "https://toyama-pref.box.com/shared/static/jeackgnvuf406ba0vz001zlbsj6461hy.xlsx",
+    ),
+    (
+        "list-of-licensed-cleaning-facilities",
+        "クリーニング所",
+        "https://toyama-pref.box.com/shared/static/ffynnxod48rm3jv823ipqyifz3n5k314.xlsx",
+    ),
+)
+
+
+def toyama_prefecture() -> list[tuple[str, str, Reader]]:
+    """県が公開する基準日付きの全件一覧。富山市は市の一覧から取り込む。"""
+    def read(path: Path, *, reader: Reader) -> Iterator[dict]:
+        def normalize(value) -> str:
+            return tables.key(normalize_unicode("NFKC", str(value or "")))
+
+        rows = tables.excel_rows(path)
+        header = [tables.key(value) for value in next(rows)]
+        name_col = header.index("施設名称")
+        address_col = header.index("施設所在地")
+        owner_col = header.index("開設者氏名")
+        corporation = re.compile(r"株式会社|有限会社|合同会社|合資会社|合名会社|法人|協同組合|\(株\)|\(有\)")
+        private_names = set()
+        for row in rows:
+            owner = normalize(row[owner_col])
+            name = normalize(row[name_col])
+            if owner and owner in name and not corporation.search(owner):
+                private_names.add((name, normalize(row[address_col]).removeprefix("富山県")))
+        for row in reader(path):
+            address = normalize(row["address"]).removeprefix("富山県")
+            if not address.startswith("富山市") and (normalize(row["name"]), address) not in private_names:
+                yield row
+
+    files = []
+    for package, kind, url in TOYAMA_PREFECTURE_REGISTERS:
+        page = f"{TOYAMA_PREFECTURE_CATALOG}/dataset/{package}"
+        reader = table_reader(kind, "富山県", "富山県", as_of=TOYAMA_PREFECTURE_AS_OF)
+        files.append((url, page, require_facilities(partial(read, reader=reader), page)))
+    return files
+
+
 def ehime() -> list[tuple[str, str, Reader]]:
     files = []
     for number, kind in ((2308, "理容所"), (2309, "美容所"), (2310, "クリーニング所")):
@@ -947,8 +1002,14 @@ def naha_city() -> list[tuple[str, str, Reader]]:
             book.close()
         day = register_date(title)
         name = f"{kind}開設施設一覧"
-        if not day or not re.fullmatch(rf"{name}（令和\d+年\d+月\d+日時点）", title):
+        heading = re.fullmatch(r"(理容所|美容所)開設施設一覧（令和\d+年\d+月\d+日時点）", title)
+        if not day or heading is None:
             raise SystemExit(f"那覇市: {name}の基準日を確認できない")
+        if heading[1] != kind:
+            # 表題の業種に誤記がある場合は、シート名と業種列の両方を確認する。
+            industries = {clean(row.get("industry")) for row in tables.records(path, sheet_name)}
+            if sheet_name != kind or industries != {kind}:
+                raise SystemExit(f"那覇市: {name}の業種を確認できない")
         reader = table_reader(kind, "那覇市", "沖縄県", "那覇市", as_of=day, sheet_name=sheet_name)
         yield from reader(path)
 
@@ -1514,6 +1575,7 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
         ),
     ),
     "fujisawa_city": ("藤沢市", "CC-BY-4.0", fujisawa),
+    "toyama_prefecture": ("富山県", "CC0-1.0", toyama_prefecture),
     "toyama_city": (
         "富山市", "CC-BY",
         lambda: [
