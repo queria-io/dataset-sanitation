@@ -396,10 +396,16 @@ def table_reader(
 KINDS = {"理容": "理容所", "美容": "美容所", "クリーニング": "クリーニング所"}
 
 
-def file_links(page: str) -> list[tuple[str, str]]:
+def file_links(page: str, *, heading: str | None = None) -> list[tuple[str, str]]:
     """直接配布する一覧の URL と表示名。"""
     html = tables.decode(fetch(page, user_agent=USER_AGENT))
     links = []
+    if heading is not None:
+        sections = re.split(r"<h2\b[^>]*>(.*?)</h2\s*>", html, flags=re.I | re.S)
+        html = next((
+            body for title, body in zip(sections[1::2], sections[2::2], strict=True)
+            if unescape(re.sub(r"<[^>]*>", "", title)).strip() == heading
+        ), "")
     for attrs, body in re.findall(r"<a\s+([^>]+)>(.*?)</a\s*>", html, re.I | re.S):
         href = re.search(r"""(?:^|\s)href\s*=\s*["']([^"']+)["']""", attrs)
         if not href:
@@ -423,10 +429,10 @@ def register_date(text: str) -> date | None:
     return None
 
 
-def full_list_links(page: str) -> list[tuple[str, str, str, date | None]]:
+def full_list_links(page: str, *, heading: str | None = None) -> list[tuple[str, str, str, date | None]]:
     """全候補の基準日が分かる場合だけ新しい順に並べ、同日は掲載順を保つ。"""
     files = []
-    for url, title in file_links(page):
+    for url, title in file_links(page, heading=heading):
         path = unquote(urlsplit(url).path)
         if not path.lower().endswith((".csv", ".xls", ".xlsx", ".tsv")):
             continue
@@ -746,6 +752,7 @@ def hokkaido(
     *,
     sheet_names: tuple[str, str, str] = ("理容師法", "美容師法", "クリーニング業法"),
     exclude_unverified_operator_addresses: bool = False,
+    heading: str | None = None,
 ):
     """道立保健所の生活衛生関係施設一覧は、根拠法ごとにシートが分かれている。"""
     def reader(path: Path, *, as_of: date | None) -> Iterator[dict]:
@@ -769,8 +776,10 @@ def hokkaido(
                     yield row
 
     def files():
-        for url, title, path, as_of in full_list_links(page):
-            if path.endswith(".xlsx") and re.search(r"生活衛生|環境衛生|_kan_|_環境_", title + path):
+        for url, title, path, as_of in full_list_links(page, heading=heading):
+            if path.lower().endswith(".xlsx") and (
+                heading is not None or re.search(r"生活衛生|環境衛生|_kan_|_環境_", title + path)
+            ):
                 return [(url, page, partial(reader, as_of=as_of))]
         raise SystemExit(f"{office}: 生活衛生関係施設一覧が見つからない")
 
@@ -1339,6 +1348,13 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
                 "052094_13051": "クリーニング",
             },
             city="鹿角市",
+        ),
+    ),
+    "hokkaido_kushiro": (
+        "北海道（釧路保健所）", "CC-BY-4.0",
+        hokkaido(
+            "釧路保健所", "https://www.kushiro.pref.hokkaido.lg.jp/hk/hgc/seikatuweb/kannkyouweb/261641.html",
+            heading="生活衛生関係施設の一覧", exclude_unverified_operator_addresses=True,
         ),
     ),
     "hokkaido_urakawa": (
