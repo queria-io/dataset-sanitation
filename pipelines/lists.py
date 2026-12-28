@@ -740,21 +740,33 @@ def osaka_city_lodging() -> list[tuple[str, str, Reader]]:
     return [(url, OSAKA_CITY_LODGING_PAGE, require_facilities(reader, "大阪市: 旅館"))]
 
 
-def hokkaido(office: str, page: str):
+def hokkaido(
+    office: str,
+    page: str,
+    *,
+    sheet_names: tuple[str, str, str] = ("理容師法", "美容師法", "クリーニング業法"),
+    exclude_unverified_operator_addresses: bool = False,
+):
     """道立保健所の生活衛生関係施設一覧は、根拠法ごとにシートが分かれている。"""
     def reader(path: Path, *, as_of: date | None) -> Iterator[dict]:
-        for sheet, kind in (
-            ("理容師法", "理容所"),
-            ("美容師法", "美容所"),
-            ("クリーニング業法", "クリーニング所"),
-        ):
+        kinds = ("理容所", "美容所", "クリーニング所")
+        for sheet, kind in zip(sheet_names, kinds, strict=True):
             # 数字だけのファイル名は表題の年月と異なる場合がある（留萌）。
             day = as_of
             if day is None:
                 title = next(tables.excel_rows(path, sheet), [])
                 day = register_date(" ".join(str(c) for c in title if c))
             read = table_reader(kind, office, "北海道", sheet_name=sheet, as_of=day)
-            yield from require_facilities(read, f"{office} {sheet}")(path)
+            unsafe = (
+                tables.unverified_shared_addresses(path, sheet)
+                if exclude_unverified_operator_addresses else set()
+            )
+            for row in require_facilities(read, f"{office} {sheet}")(path):
+                if (
+                    not unsafe
+                    or tables.normalized_address(row["address"]).removeprefix("北海道") not in unsafe
+                ):
+                    yield row
 
     def files():
         for url, title, path, as_of in full_list_links(page):
@@ -1327,6 +1339,20 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
                 "052094_13051": "クリーニング",
             },
             city="鹿角市",
+        ),
+    ),
+    "hokkaido_urakawa": (
+        "北海道（浦河保健所）", "CC-BY-4.0",
+        hokkaido(
+            "浦河保健所", "https://www.hidaka.pref.hokkaido.lg.jp/hk/hgc/sisetuitiran.html",
+            exclude_unverified_operator_addresses=True,
+        ),
+    ),
+    "hokkaido_yakumo": (
+        "北海道（八雲保健所）", "CC-BY-4.0",
+        hokkaido(
+            "八雲保健所", "https://www.oshima.pref.hokkaido.lg.jp/hk/ykh/eiseilist.html",
+            sheet_names=("理", "美", "ク"), exclude_unverified_operator_addresses=True,
         ),
     ),
     "hokkaido_chitose": (

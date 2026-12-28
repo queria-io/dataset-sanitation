@@ -31,6 +31,8 @@ sources:
   - kumamoto_city
   - osaka_city_lodging
   - nagoya_city_lodging
+  - hokkaido_urakawa
+  - hokkaido_yakumo
   - hokkaido_chitose
   - hokkaido_esashi
   - hokkaido_kutchan

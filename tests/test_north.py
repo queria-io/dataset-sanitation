@@ -39,6 +39,25 @@ class NorthernRegisterTests(TestCase):
             self.assertEqual(row["jurisdiction"], "千歳保健所")
             self.assertEqual(row["as_of_date"], date(2026, 11, 30))
 
+    def test_hokkaido_reads_abbreviated_sheets_and_filters_unverified_shared_addresses(self):
+        html = '<a href="register.xlsx">環境衛生一覧（令和8年11月末現在）</a>'
+        with patch.object(lists, "fetch", return_value=html.encode()):
+            [(_, _, reader)] = lists.SOURCES["hokkaido_yakumo"][2]()
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "register.xlsx"
+            book = openpyxl.Workbook()
+            for title in ("理", "美", "ク"):
+                sheet = book.create_sheet(title)
+                sheet.append(["施設名称", "施設所在地", "開設者名", "開設者住所（法人のみ）"])
+                sheet.append(["○○店", "○○町中央1-2", "開設者", "○○町中央１－２"])
+                sheet.append(["○○支店", "○○町中央1-3", "株式会社○○", "○○町中央1-3"])
+                sheet.append(["○○本店", "○○町中央1-4", "開設者", ""])
+            book.save(path)
+            rows = list(reader(path))
+        self.assertEqual([row["name"] for row in rows], ["○○支店", "○○本店"] * 3)
+        self.assertEqual({row["as_of_date"] for row in rows}, {date(2026, 11, 30)})
+        self.assertEqual({row["jurisdiction"] for row in rows}, {"八雲保健所"})
+
     def test_hokkaido_passes_month_end_from_link_or_filename_to_all_sheets(self):
         for title, filename, day in (
             ("環境衛生一覧（令和6年2月末）", "register.xlsx", date(2024, 2, 29)),
