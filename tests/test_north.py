@@ -39,6 +39,41 @@ class NorthernRegisterTests(TestCase):
             self.assertEqual(row["jurisdiction"], "千歳保健所")
             self.assertEqual(row["as_of_date"], date(2026, 11, 30))
 
+    def test_hokkaido_reads_abbreviated_sheets_and_filters_unverified_shared_addresses(self):
+        html = '<a href="register.xlsx">環境衛生一覧（令和8年11月末現在）</a>'
+        with patch.object(lists, "fetch", return_value=html.encode()):
+            [(_, _, reader)] = lists.SOURCES["hokkaido_yakumo"][2]()
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "register.xlsx"
+            book = openpyxl.Workbook()
+            for title in ("理", "美", "ク"):
+                sheet = book.create_sheet(title)
+                sheet.append(["施設名称", "施設所在地", "開設者名", "開設者住所（法人のみ）"])
+                sheet.append(["○○店", "○○町中央1-2", "開設者", "○○町中央１－２"])
+                sheet.append(["○○支店", "○○町中央1-3", "株式会社○○", "○○町中央1-3"])
+                sheet.append(["○○本店", "○○町中央1-4", "開設者", ""])
+            book.save(path)
+            rows = list(reader(path))
+        self.assertEqual([row["name"] for row in rows], ["○○支店", "○○本店"] * 3)
+        self.assertEqual({row["as_of_date"] for row in rows}, {date(2026, 11, 30)})
+        self.assertEqual({row["jurisdiction"] for row in rows}, {"八雲保健所"})
+
+    def test_hokkaido_uses_living_sanitation_heading_to_select_generically_named_excel(self):
+        html = """
+            <h2>生活衛生関係施設の一覧</h2>
+            <a href="old.xlsx">情報公開リスト（令和8年10月末）</a>
+            <a href="current.xlsx">情報公開リスト（令和8年11月末）</a>
+            <h2 class="heading"><span>食品衛生関係施設の一覧</span></h2>
+            <a href="food.xlsx">情報公開リスト（令和8年12月末）</a>
+        """
+        with patch.object(lists, "fetch", return_value=html.encode()):
+            [(url, _, reader)] = lists.SOURCES["hokkaido_kushiro"][2]()
+        self.assertTrue(url.endswith("/current.xlsx"))
+        with patch.object(lists.tables, "unverified_shared_addresses", return_value=set()):
+            with patch.object(lists.tables, "records", return_value=[{"name": "店舗", "address": "○○町"}]):
+                rows = list(reader(Path("register.xlsx")))
+        self.assertEqual([row["as_of_date"] for row in rows], [date(2026, 11, 30)] * 3)
+
     def test_hokkaido_passes_month_end_from_link_or_filename_to_all_sheets(self):
         for title, filename, day in (
             ("環境衛生一覧（令和6年2月末）", "register.xlsx", date(2024, 2, 29)),

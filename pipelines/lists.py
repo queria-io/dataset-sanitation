@@ -398,11 +398,17 @@ def table_reader(
 KINDS = {"理容": "理容所", "美容": "美容所", "クリーニング": "クリーニング所"}
 
 
-def file_links(page: str) -> list[tuple[str, str]]:
+def file_links(page: str, *, heading: str | None = None) -> list[tuple[str, str]]:
     """直接配布する一覧の URL と表示名。"""
     options = {"retries": 0} if urlsplit(page).hostname == "opendata.pref.shizuoka.jp" else {}
     html = tables.decode(fetch(page, user_agent=USER_AGENT, **options))
     links = []
+    if heading is not None:
+        sections = re.split(r"<h2\b[^>]*>(.*?)</h2\s*>", html, flags=re.I | re.S)
+        html = next((
+            body for title, body in zip(sections[1::2], sections[2::2], strict=True)
+            if unescape(re.sub(r"<[^>]*>", "", title)).strip() == heading
+        ), "")
     for attrs, body in re.findall(r"<a\s+([^>]+)>(.*?)</a\s*>", html, re.I | re.S):
         href = re.search(r"""(?:^|\s)href\s*=\s*["']([^"']+)["']""", attrs)
         if not href:
@@ -426,10 +432,10 @@ def register_date(text: str) -> date | None:
     return None
 
 
-def full_list_links(page: str) -> list[tuple[str, str, str, date | None]]:
+def full_list_links(page: str, *, heading: str | None = None) -> list[tuple[str, str, str, date | None]]:
     """全候補の基準日が分かる場合だけ新しい順に並べ、同日は掲載順を保つ。"""
     files = []
-    for url, title in file_links(page):
+    for url, title in file_links(page, heading=heading):
         path = unquote(urlsplit(url).path)
         if not path.lower().endswith((".csv", ".xls", ".xlsx", ".tsv")):
             continue
@@ -761,25 +767,40 @@ def osaka_city_lodging() -> list[tuple[str, str, Reader]]:
     return [(url, OSAKA_CITY_LODGING_PAGE, require_facilities(reader, "大阪市: 旅館"))]
 
 
-def hokkaido(office: str, page: str):
+def hokkaido(
+    office: str,
+    page: str,
+    *,
+    sheet_names: tuple[str, str, str] = ("理容師法", "美容師法", "クリーニング業法"),
+    exclude_unverified_operator_addresses: bool = False,
+    heading: str | None = None,
+):
     """道立保健所の生活衛生関係施設一覧は、根拠法ごとにシートが分かれている。"""
     def reader(path: Path, *, as_of: date | None) -> Iterator[dict]:
-        for sheet, kind in (
-            ("理容師法", "理容所"),
-            ("美容師法", "美容所"),
-            ("クリーニング業法", "クリーニング所"),
-        ):
+        kinds = ("理容所", "美容所", "クリーニング所")
+        for sheet, kind in zip(sheet_names, kinds, strict=True):
             # 数字だけのファイル名は表題の年月と異なる場合がある（留萌）。
             day = as_of
             if day is None:
                 title = next(tables.excel_rows(path, sheet), [])
                 day = register_date(" ".join(str(c) for c in title if c))
             read = table_reader(kind, office, "北海道", sheet_name=sheet, as_of=day)
-            yield from require_facilities(read, f"{office} {sheet}")(path)
+            unsafe = (
+                tables.unverified_shared_addresses(path, sheet)
+                if exclude_unverified_operator_addresses else set()
+            )
+            for row in require_facilities(read, f"{office} {sheet}")(path):
+                if (
+                    not unsafe
+                    or tables.normalized_address(row["address"]).removeprefix("北海道") not in unsafe
+                ):
+                    yield row
 
     def files():
-        for url, title, path, as_of in full_list_links(page):
-            if path.endswith(".xlsx") and re.search(r"生活衛生|環境衛生|_kan_|_環境_", title + path):
+        for url, title, path, as_of in full_list_links(page, heading=heading):
+            if path.lower().endswith(".xlsx") and (
+                heading is not None or re.search(r"生活衛生|環境衛生|_kan_|_環境_", title + path)
+            ):
                 return [(url, page, partial(reader, as_of=as_of))]
         raise SystemExit(f"{office}: 生活衛生関係施設一覧が見つからない")
 
@@ -1349,6 +1370,27 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
                 "052094_13051": "クリーニング",
             },
             city="鹿角市",
+        ),
+    ),
+    "hokkaido_kushiro": (
+        "北海道（釧路保健所）", "CC-BY-4.0",
+        hokkaido(
+            "釧路保健所", "https://www.kushiro.pref.hokkaido.lg.jp/hk/hgc/seikatuweb/kannkyouweb/261641.html",
+            heading="生活衛生関係施設の一覧", exclude_unverified_operator_addresses=True,
+        ),
+    ),
+    "hokkaido_urakawa": (
+        "北海道（浦河保健所）", "CC-BY-4.0",
+        hokkaido(
+            "浦河保健所", "https://www.hidaka.pref.hokkaido.lg.jp/hk/hgc/sisetuitiran.html",
+            exclude_unverified_operator_addresses=True,
+        ),
+    ),
+    "hokkaido_yakumo": (
+        "北海道（八雲保健所）", "CC-BY-4.0",
+        hokkaido(
+            "八雲保健所", "https://www.oshima.pref.hokkaido.lg.jp/hk/ykh/eiseilist.html",
+            sheet_names=("理", "美", "ク"), exclude_unverified_operator_addresses=True,
         ),
     ),
     "hokkaido_chitose": (

@@ -241,6 +241,34 @@ def records(
             }
 
 
+
+def normalized_address(value: object) -> str:
+    return key(unicodedata.normalize("NFKC", str(value or "")))
+
+
+def unverified_shared_addresses(path: Path, sheet: str) -> set[str]:
+    """施設の所在地が、法人と確認できない開設者の住所と同じ場合を検出する。"""
+    rows = excel_rows(path, sheet)
+    for row in rows:
+        header = [key(value) for value in row]
+        if "施設所在地" in header:
+            break
+    else:
+        raise ValueError(f"{sheet}: 施設所在地の見出しが見つからない")
+    address = header.index("施設所在地")
+    operator = header.index("開設者名")
+    operator_address = header.index("開設者住所（法人のみ）")
+    corporation = re.compile(r"株式会社|有限会社|合同会社|合資会社|合名会社|法人|協同組合|\(株\)|\(有\)")
+    unsafe = set()
+    for row in rows:
+        facility = normalized_address(row[address]).removeprefix("北海道")
+        owner = normalized_address(row[operator_address]).removeprefix("北海道")
+        name = normalized_address(row[operator])
+        if owner and owner == facility and not corporation.search(name):
+            unsafe.add(facility)
+    return unsafe
+
+
 def to_excel_date(value) -> date | None:
     """Excel の日付のシリアル値（数値のまま入っているもの）"""
     if isinstance(value, (int, float)) and 1 < value < 80000:
