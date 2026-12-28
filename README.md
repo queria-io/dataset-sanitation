@@ -45,6 +45,7 @@
 | [八王子市](https://www.city.hachioji.tokyo.jp/kurashi/hoken/007/018/003/p035140.html) | 八王子市 | 理容所・美容所・クリーニング所 | CC BY |
 | [川崎市](https://www.city.kawasaki.jp/350/page/0000120745.html) | 川崎市 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
 | [藤沢市](https://www.city.fujisawa.kanagawa.jp/seiei/kankyouopendate.html) | 藤沢市 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
+| 富山県 | 富山県（富山市を除く） | [理容所](https://ckan.tdcp.pref.toyama.jp/dataset/list-of-licensed-barber-shops)・[美容所](https://ckan.tdcp.pref.toyama.jp/dataset/list-of-licensed-beauty-salons)・[クリーニング所](https://ckan.tdcp.pref.toyama.jp/dataset/list-of-licensed-cleaning-facilities) | CC0 1.0 |
 | 富山市 | 富山市 | [理容所](https://opdt.city.toyama.lg.jp/dataset/seikatsu-eisei02)・[美容所](https://opdt.city.toyama.lg.jp/dataset/seikatsu-eisei03)・[クリーニング所](https://opdt.city.toyama.lg.jp/dataset/seikatsu-eisei06) | CC BY |
 | [長野市](https://www.city.nagano.nagano.jp/n023500/contents/p004876.html) | 長野市 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
 | [京都市](https://data.city.kyoto.lg.jp/dataset/00530/?page=1) | 京都市 | 理容所・美容所・クリーニング所 | CC BY 4.0 |

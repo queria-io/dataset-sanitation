@@ -22,6 +22,7 @@ from datetime import date, datetime, timezone
 from functools import cache, partial
 from html import unescape
 from pathlib import Path
+from unicodedata import normalize as normalize_unicode
 from urllib.parse import quote, unquote, urlencode, urljoin, urlsplit
 from urllib.request import Request
 
@@ -791,6 +792,59 @@ def reiwa_month_end(text: str) -> date | None:
     return None
 
 
+
+TOYAMA_PREFECTURE_CATALOG = "https://ckan.tdcp.pref.toyama.jp"
+
+
+def toyama_prefecture() -> list[tuple[str, str, Reader]]:
+    """県の全件一覧を基準日で選ぶ。富山市は市の一覧から取り込む。"""
+    def read(path: Path, *, reader: Reader) -> Iterator[dict]:
+        def normalize(value) -> str:
+            return tables.key(normalize_unicode("NFKC", str(value or "")))
+
+        rows = tables.excel_rows(path)
+        header = [tables.key(value) for value in next(rows)]
+        name_col = header.index("施設名称")
+        address_col = header.index("施設所在地")
+        owner_col = header.index("開設者氏名")
+        corporation = re.compile(r"株式会社|有限会社|合同会社|合資会社|合名会社|法人|協同組合|\(株\)|\(有\)")
+        private_names = set()
+        for row in rows:
+            owner = normalize(row[owner_col])
+            name = normalize(row[name_col])
+            if owner and owner in name and not corporation.search(owner):
+                private_names.add((name, normalize(row[address_col]).removeprefix("富山県")))
+        for row in reader(path):
+            address = normalize(row["address"]).removeprefix("富山県")
+            if not address.startswith("富山市") and (normalize(row["name"]), address) not in private_names:
+                yield row
+
+    files = []
+    for package, kind in (
+        ("list-of-licensed-barber-shops", "理容所"),
+        ("list-of-licensed-beauty-salons", "美容所"),
+        ("list-of-licensed-cleaning-facilities", "クリーニング所"),
+    ):
+        page = f"{TOYAMA_PREFECTURE_CATALOG}/dataset/{package}"
+        candidates = []
+        for resource in ckan_resources(f"{TOYAMA_PREFECTURE_CATALOG}/api/3", package):
+            title = resource.get("name") or ""
+            url = resource.get("url") or ""
+            if (
+                title.startswith(f"{kind}許可施設一覧")
+                and not re.search(r"新規|廃止|廃業|承継|変更", title)
+                and urlsplit(url).path.lower().endswith(".xlsx")
+                and (day := register_date(title)) is not None
+            ):
+                candidates.append((day, url))
+        if not candidates:
+            raise SystemExit(f"{page}: 全件一覧が見つからない")
+        day, url = max(candidates)
+        reader = table_reader(kind, "富山県", "富山県", as_of=day)
+        files.append((url, page, require_facilities(partial(read, reader=reader), page)))
+    return files
+
+
 def ehime() -> list[tuple[str, str, Reader]]:
     files = []
     for number, kind in ((2308, "理容所"), (2309, "美容所"), (2310, "クリーニング所")):
@@ -1450,6 +1504,7 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
         ),
     ),
     "fujisawa_city": ("藤沢市", "CC-BY-4.0", fujisawa),
+    "toyama_prefecture": ("富山県", "CC0-1.0", toyama_prefecture),
     "toyama_city": (
         "富山市", "CC-BY",
         lambda: [

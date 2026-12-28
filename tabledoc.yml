@@ -13,6 +13,7 @@ description:
     - 長野県 食品・生活衛生課オープンデータ（https://www.pref.nagano.lg.jp/shokusei/kenko/shokuhin/seikatsu/opendata.html、CC BY 4.0）を加工して作成
     - 岐阜県オープンデータカタログ 理容所・美容所届出施設一覧（岐阜県・岐阜市、https://gifu-opendata.pref.gifu.lg.jp/、CC BY）を加工して作成
     - 横浜市 環境衛生関係施設のデータ（https://www.city.yokohama.lg.jp/kurashi/sumai-kurashi/seikatsu/kaiteki/kankyodata.html、CC BY 4.0）を加工して作成
+    - 富山県 理容所・美容所・クリーニング所許可施設一覧（https://ckan.tdcp.pref.toyama.jp/、CC0 1.0）を加工して作成
     - BODIK オープンデータカタログ（https://data.bodik.jp/）に各自治体が載せた施設の一覧（CC BY 4.0、CC BY 2.1 日本、または CC BY、行ごとの license_id のとおり）を加工して作成
     - 那覇市 理容所・美容所開設施設一覧（https://data.bodik.jp/dataset/472018_ribiyou、CC BY 4.0）を加工して作成
     - 静岡県オープンデータカタログ 浜松市 理容所台帳・美容所台帳・クリーニング所台帳（https://opendata.pref.shizuoka.jp/、CC BY）を加工して作成
@@ -29,6 +30,7 @@ description:
     - Created by processing Nagano Prefecture Food and Living Sanitation Division open data (https://www.pref.nagano.lg.jp/shokusei/kenko/shokuhin/seikatsu/opendata.html, CC BY 4.0)
     - Created by processing the Gifu Prefecture Open Data Catalog, List of Facilities Notified as Barbershops and Beauty Salons (Gifu Prefecture and Gifu City, https://gifu-opendata.pref.gifu.lg.jp/, CC BY)
     - Created by processing Yokohama City data on environmental sanitation facilities (https://www.city.yokohama.lg.jp/kurashi/sumai-kurashi/seikatsu/kaiteki/kankyodata.html, CC BY 4.0)
+    - Created by processing the Toyama Prefecture lists of licensed barbershops, beauty salons and cleaning facilities (https://ckan.tdcp.pref.toyama.jp/, CC0 1.0)
     - Created by processing the facility lists that each local government published in the BODIK Open Data Catalog (https://data.bodik.jp/) (CC BY 4.0, CC BY 2.1 JP, or CC BY, as in the license_id of each row)
     - Created by processing the Naha City lists of barbershops and beauty salons (https://data.bodik.jp/dataset/472018_ribiyou, CC BY 4.0)
     - Created by processing the Hamamatsu City barbershop, beauty salon and cleaning facility registries in the Shizuoka Prefecture Open Data Catalog (https://opendata.pref.shizuoka.jp/, CC BY)
@@ -66,6 +68,7 @@ topics:
     - stores
 language: ja
 licenses:
+  - CC0-1.0
   - CC-BY-4.0
   - CC-BY-2.0
   - CC-BY-2.1-JP
@@ -179,6 +182,9 @@ sources:
   - id: fujisawa_city
     title: 藤沢市 生活衛生施設一覧
     url: https://www.city.fujisawa.kanagawa.jp/seiei/kankyouopendate.html
+  - id: toyama_prefecture
+    title: 富山県 理容所・美容所・クリーニング所許可施設一覧
+    url: https://ckan.tdcp.pref.toyama.jp/dataset/list-of-licensed-barber-shops
   - id: toyama_city
     title: 富山市 生活衛生施設一覧
     url: https://opdt.city.toyama.lg.jp/dataset/
@@ -406,6 +412,10 @@ contributors:
   - id: fujisawa_city
     title: 藤沢市
     url: https://www.city.fujisawa.kanagawa.jp/seiei/kankyouopendate.html
+    roles: [rightsHolder]
+  - id: toyama_prefecture
+    title: 富山県
+    url: https://www.pref.toyama.jp/
     roles: [rightsHolder]
   - id: toyama_city
     title: 富山市
