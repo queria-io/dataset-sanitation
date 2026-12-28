@@ -794,10 +794,29 @@ def reiwa_month_end(text: str) -> date | None:
 
 
 TOYAMA_PREFECTURE_CATALOG = "https://ckan.tdcp.pref.toyama.jp"
+TOYAMA_PREFECTURE_AS_OF = date(2026, 3, 31)
+# 公式カタログに載る配布URL。GitHub ActionsからはカタログAPIを取得できない。
+TOYAMA_PREFECTURE_REGISTERS = (
+    (
+        "list-of-licensed-barber-shops",
+        "理容所",
+        "https://toyama-pref.box.com/shared/static/mjagm4paqdks4j7zhl1krdvp2wp4bc49.xlsx",
+    ),
+    (
+        "list-of-licensed-beauty-salons",
+        "美容所",
+        "https://toyama-pref.box.com/shared/static/jeackgnvuf406ba0vz001zlbsj6461hy.xlsx",
+    ),
+    (
+        "list-of-licensed-cleaning-facilities",
+        "クリーニング所",
+        "https://toyama-pref.box.com/shared/static/ffynnxod48rm3jv823ipqyifz3n5k314.xlsx",
+    ),
+)
 
 
 def toyama_prefecture() -> list[tuple[str, str, Reader]]:
-    """県の全件一覧を基準日で選ぶ。富山市は市の一覧から取り込む。"""
+    """県が公開する基準日付きの全件一覧。富山市は市の一覧から取り込む。"""
     def read(path: Path, *, reader: Reader) -> Iterator[dict]:
         def normalize(value) -> str:
             return tables.key(normalize_unicode("NFKC", str(value or "")))
@@ -820,27 +839,9 @@ def toyama_prefecture() -> list[tuple[str, str, Reader]]:
                 yield row
 
     files = []
-    for package, kind in (
-        ("list-of-licensed-barber-shops", "理容所"),
-        ("list-of-licensed-beauty-salons", "美容所"),
-        ("list-of-licensed-cleaning-facilities", "クリーニング所"),
-    ):
+    for package, kind, url in TOYAMA_PREFECTURE_REGISTERS:
         page = f"{TOYAMA_PREFECTURE_CATALOG}/dataset/{package}"
-        candidates = []
-        for resource in ckan_resources(f"{TOYAMA_PREFECTURE_CATALOG}/api/3", package):
-            title = resource.get("name") or ""
-            url = resource.get("url") or ""
-            if (
-                title.startswith(f"{kind}許可施設一覧")
-                and not re.search(r"新規|廃止|廃業|承継|変更", title)
-                and urlsplit(url).path.lower().endswith(".xlsx")
-                and (day := register_date(title)) is not None
-            ):
-                candidates.append((day, url))
-        if not candidates:
-            raise SystemExit(f"{page}: 全件一覧が見つからない")
-        day, url = max(candidates)
-        reader = table_reader(kind, "富山県", "富山県", as_of=day)
+        reader = table_reader(kind, "富山県", "富山県", as_of=TOYAMA_PREFECTURE_AS_OF)
         files.append((url, page, require_facilities(partial(read, reader=reader), page)))
     return files
 

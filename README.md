@@ -104,6 +104,7 @@ ORDER BY salons DESC;
 - 配布元ごとに、取得した時点で最新の全件一覧を読みます。一覧の更新は配布元によって毎月から年 1 回までまちまちです（`as_of_date`）
 - 一覧に載るのは届出をして使用の確認を受けた施設（旅館業・公衆浴場・興行場は営業の許可を受けた施設）です。廃止の届出が出ていない閉店した施設が残ることがあります
 - 港区・中野区は、区のサーバーから GitHub Actions で取得できないため、日本の回線で取得したファイルを [assets.queria.io](https://assets.queria.io) に置いて読みます。`registry.source_files` の `url` と `retrieved_at` は区のサーバーから取得したときのものです
+- 富山県は、県の掲載ページで確認した2026年3月31日時点のExcelを配布URLから取得します。次の全件一覧が出たら、`pipelines/lists.py` の配布URLと基準日を更新します
 - 緯度経度と市区町村コード（`latitude`・`longitude`・`city_code`）は、所在地から [Queria の geocoder](https://geocoder.queria.io) で求めたものです。`geocoding_level` が `city` の行は市区町村の代表点です
 
 ## 港区・中野区のファイルの置き直し

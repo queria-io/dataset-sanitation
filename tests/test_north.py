@@ -52,22 +52,12 @@ class NorthernRegisterTests(TestCase):
                     rows = list(reader(Path("register.xlsx")))
                 self.assertEqual([row["as_of_date"] for row in rows], [day] * 3)
 
-    def test_toyama_prefecture_reads_latest_full_register_and_excludes_city_and_owner_names(self):
-        def resources(api, package):
-            kind = {
-                "list-of-licensed-barber-shops": "理容所",
-                "list-of-licensed-beauty-salons": "美容所",
-                "list-of-licensed-cleaning-facilities": "クリーニング所",
-            }[package]
-            return [
-                {"name": f"{kind}許可施設一覧(R7.3.31時点)", "url": "https://example.org/old.xlsx"},
-                {"name": f"{kind}許可施設一覧(R8.3.31時点)", "url": "https://example.org/current.xlsx"},
-                {"name": f"{kind}許可施設一覧 新規(R8.4.30時点)", "url": "https://example.org/new.xlsx"},
-            ]
-
-        with patch.object(lists, "ckan_resources", side_effect=resources):
+    def test_toyama_prefecture_uses_published_files_and_excludes_city_and_owner_names(self):
+        with patch.object(lists, "fetch") as fetch:
             files = lists.toyama_prefecture()
-        self.assertEqual([url.rsplit("/", 1)[1] for url, _, _ in files], ["current.xlsx"] * 3)
+        fetch.assert_not_called()
+        self.assertEqual(len(files), 3)
+        self.assertTrue(all(url.startswith("https://toyama-pref.box.com/") for url, _, _ in files))
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "register.xlsx"
             book = openpyxl.Workbook()
