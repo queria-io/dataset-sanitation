@@ -58,7 +58,7 @@ class FullRegisterTests(TestCase):
         html = "".join(f'<a href="{quote(label)}.xlsx">取得</a>' for label in files)
         with patch.object(lists, "fetch", return_value=html.encode()):
             selected = lists.ehime()
-        self.assertEqual(len(selected), 3)
+        self.assertEqual(len(selected), 6)
         for url, _, _ in selected:
             self.assertTrue(url.endswith(quote("令和７年12月末時点") + ".xlsx"))
         self.assert_empty_registers_rejected(selected)
@@ -74,7 +74,7 @@ class FullRegisterTests(TestCase):
                 <dl><dt>{kind}一覧</dt><dd><span class="p-label u-bgc-xls">XLSX</span>&nbsp;</dd></dl>
             </a>
             """
-            for i, kind in enumerate(("理容所", "美容所", "クリーニング所"))
+            for i, kind in enumerate(("理容所", "美容所", "クリーニング所", "旅館業施設", "公衆浴場", "興行場"))
         ]
 
         def fetch(url, **kwargs):
@@ -85,25 +85,25 @@ class FullRegisterTests(TestCase):
                 return f'<a href="/resource_download/{number}">取得</a>'.encode()
             if url.endswith("/datasets/1"):
                 return "".join(resources).encode()
-            index = ("1254", "898", "899").index(url.rsplit("/", 1)[-1])
+            index = ("1254", "898", "899", "900", "901", "902").index(url.rsplit("/", 1)[-1])
             return resources[index].encode()
 
-        for source in ("shimane", "matsue"):
+        for source, count in (("shimane", 3), ("matsue", 6)):
             with self.subTest(source=source), patch.object(lists, "fetch", side_effect=fetch):
                 files = lists.SOURCES[source][2]()
-                self.assertEqual(len(files), 3)
-                self.assertEqual({url.rsplit("/", 1)[-1] for url, _, _ in files}, {"0", "1", "2"})
+                self.assertEqual({url.rsplit("/", 1)[-1] for url, _, _ in files}, {str(i) for i in range(count)})
                 self.assert_empty_registers_rejected(files)
 
     def test_kochi_ignores_monthly_files_with_same_title(self):
         html = """
             <a href="a.xlsx">美容所一覧（令和８年３月31日現在）</a>
             <a href="b.xlsx">理容所一覧（令和８年３月31日現在）</a>
+            <a href="d.xlsx">旅館業一覧（令和８年３月31日現在）</a>
             【全件情報　令和８年３月31日現在】
             【追加情報】
             <a href="c.xlsx">美容所一覧（令和８年４月30日現在）</a>
         """
         with patch.object(lists, "fetch", return_value=html.encode()):
             selected = lists.kochi_city()
-        self.assertEqual({url.rsplit("/", 1)[-1] for url, _, _ in selected}, {"a.xlsx", "b.xlsx"})
+        self.assertEqual({url.rsplit("/", 1)[-1] for url, _, _ in selected}, {"a.xlsx", "b.xlsx", "d.xlsx"})
         self.assert_empty_registers_rejected(selected)

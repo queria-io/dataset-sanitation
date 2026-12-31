@@ -3,6 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
+from zipfile import ZipFile
 
 import openpyxl
 
@@ -195,3 +196,88 @@ class PageLinkTests(TestCase):
         with patch.object(lists, "fetch", return_value=html.encode()):
             links = lists.full_list_links("https://example.org/list")
         self.assertEqual([link[2] for link in links], ["/current.csv", "/old.csv", "/previous.csv"])
+
+
+class LodgingRegisterTests(TestCase):
+    def read(self, files, text):
+        _, _, reader = files[0]
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "all.csv"
+            path.write_text(text)
+            return list(reader(path))
+
+    def bodik_files(self, source_id, resource):
+        resource = {"format": "CSV", "url": "https://example.org/all.csv"} | resource
+        with patch.object(lists.tables, "bodik_resources", return_value=[resource]):
+            return lists.SOURCES[source_id][2]()
+
+    def test_reads_reference_date_from_file_title(self):
+        [row] = self.read(
+            self.bodik_files("osaka_lodging", {"name": "営業許可施設一覧"}),
+            "営業許可施設一覧\n令和8年10月31日時点\n連番,名称,所在地,業種\n1,テスト旅館,○○市中央1-2-3,下宿営業\n",
+        )
+        self.assertEqual(row["as_of_date"], date(2026, 10, 31))
+        self.assertEqual(row["address"], "大阪府○○市中央1-2-3")
+        self.assertEqual(row["business_form"], "下宿営業")
+
+    def test_reads_compact_reference_date_from_resource_name(self):
+        [row] = self.read(
+            self.bodik_files("funabashi_permits", {"name": "20261001_施設一覧.csv"}),
+            "施設_名称,施設所在地,申請者_氏名,営業の種類\nテスト旅館,中央1-2-3,個人,簡易宿所営業\n",
+        )
+        self.assertEqual(row["as_of_date"], date(2026, 10, 1))
+        self.assertNotIn("個人", row.values())
+
+    def test_joins_address_columns(self):
+        [row] = self.read(
+            self.bodik_files("yokosuka_lodging", {"name": "旅館業一覧", "description": "令和8年11月末日現在"}),
+            "旅館業一覧,,,\n種   別,町　名,番　地,施設名称\n簡易宿所,中央町,1-2-3,テスト旅館\n",
+        )
+        self.assertEqual(row["address"], "神奈川県横須賀市中央町1-2-3")
+        self.assertEqual(row["business_form"], "簡易宿所")
+        self.assertEqual(row["facility_type"], "旅館")
+
+    def test_prefers_the_column_with_the_business_form(self):
+        [row] = self.read(
+            self.bodik_files("yokkaichi_lodging", {"name": "一覧（2026-11-30）"}),
+            "業種,業態,申請者氏名,施設住所,施設屋号,施設電話番号\n旅館業,旅館業(下宿営業),個人,中央1-2-3,テスト旅館,300-0000\n",
+        )
+        self.assertEqual(row["business_form"], "旅館業(下宿営業)")
+        self.assertEqual(row["phone"], "059-300-0000")
+
+    def test_nagano_reads_lodging_form_outside_the_address(self):
+        html = '<a href="/20261031hotel.csv">旅館業</a>'
+        with patch.object(lists, "fetch", return_value=html.encode()):
+            files = lists.nagano()
+        [row] = self.read(
+            files,
+            "No.,データ作成日,業務種別,施設名称１,施設市区町村名称,施設所在地1,施設所在地２,旅館業の種別,許可日,管轄名称\n"
+            "1,20261031,旅館業,テスト旅館,○○市,○○市中央1-2-3,,簡易宿所,R08.10.30,○○保健所\n",
+        )
+        self.assertEqual(row["facility_type"], "旅館")
+        self.assertEqual(row["business_form"], "簡易宿所")
+        self.assertEqual(row["address"], "長野県○○市中央1-2-3")
+        self.assertEqual(row["confirmed_date"], date(2026, 10, 30))
+
+    def test_yokohama_reads_both_tab_and_comma_separated_files(self):
+        html = '<a href="/20261001ryokan.zip">旅館業</a>'
+        with patch.object(lists, "fetch", return_value=html.encode()):
+            [(_, _, reader)] = lists.yokohama()
+        lines = "業種,施設名称,施設所在地,詳細業種\n旅館,テスト旅館,横浜市○○区中央1-2-3,簡易宿所営業\n"
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "all.zip"
+            with ZipFile(path, "w") as archive:
+                archive.writestr("a.csv", lines)
+                archive.writestr("b.csv", lines.replace(",", "\t").encode("utf-16"))
+            rows = list(reader(path))
+        self.assertEqual([row["name"] for row in rows], ["テスト旅館"] * 2)
+
+    def test_reads_dates_with_commas_spaces_and_times(self):
+        for value, expected in (
+            ("H,06,12,21", date(1994, 12, 21)),
+            ("1994. 8.10", date(1994, 8, 10)),
+            ("1967-10-20 00:00:00", date(1967, 10, 20)),
+            ("20261031", date(2026, 10, 31)),
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(lists.to_date(value), expected)

@@ -103,7 +103,7 @@ class WardRegisterTests(TestCase):
         self.assertEqual(url, "https://example.org/all.csv")
         self.assertIsNone(kind)
 
-    def test_nakano_filters_other_industries(self):
+    def test_nakano_reads_facility_type_from_industry(self):
         manifest = {"files": [{"name": "all.csv", "url": "https://example.org/all.csv", "page_url": "p", "kind": None}]}
         with patch.object(lists, "snapshot", return_value=manifest):
             [(_, _, reader)] = lists.SOURCES["nakano"][2]()
@@ -113,8 +113,10 @@ class WardRegisterTests(TestCase):
                 "業種,施設名称,施設所在地,施設方書\n"
                 "美容所,テスト美容室,中野区○○町,テストビル\n"
                 "旅館業,テスト旅館,中野区○○町,\n"
+                "食品営業,テスト食堂,中野区○○町,\n"
             )
-            [row] = reader(path)
+            [row, lodging] = reader(path)
+        self.assertEqual(lodging["facility_type"], "旅館")
         self.assertEqual(row["facility_type"], "美容所")
         self.assertEqual(row["address"], "東京都中野区○○町 テストビル")
 
@@ -170,6 +172,7 @@ class WardRegisterTests(TestCase):
             <a href="riyou_all.csv">理容所施設一覧</a>
             <a href="biyou_all.csv">美容所施設一覧</a>
             <a href="cleaning_all.csv">クリーニング所施設一覧</a>
+            <a href="ryokan_all.csv">旅館業施設一覧</a>
         """
         with patch.object(lists, "fetch", return_value=page.encode()):
             files = lists.SOURCES["taito"][2]()

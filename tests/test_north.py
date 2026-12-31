@@ -24,7 +24,7 @@ class NorthernRegisterTests(TestCase):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "register.xlsx"
             book = openpyxl.Workbook()
-            for title in ("理容師法", "旅館業法", "美容師法", "クリーニング業法"):
+            for title in ("理容師法", "旅館業法", "美容師法", "クリーニング業法", "ｺｲﾝｵﾍﾟ要綱"):
                 sheet = book.create_sheet(title)
                 sheet.append(["表題", "令和８年11月末現在"])
                 sheet.append(["開設者名", "施設名称", "開設者住所", "施設所在地", "営業区分"])
@@ -32,7 +32,7 @@ class NorthernRegisterTests(TestCase):
                 sheet.append(["開設者", "取次店", "開設者住所", "○○市中央", "無店舗取次"])
             book.save(path)
             rows = list(reader(path))
-        self.assertEqual([row["facility_type"] for row in rows], ["理容所", "美容所", "クリーニング所"])
+        self.assertEqual([row["facility_type"] for row in rows], ["理容所", "美容所", "クリーニング所", "旅館"])
         for row in rows:
             self.assertEqual(row["name"], "店舗")
             self.assertEqual(row["address"], "北海道○○市中央")
@@ -46,15 +46,17 @@ class NorthernRegisterTests(TestCase):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "register.xlsx"
             book = openpyxl.Workbook()
-            for title in ("理", "美", "ク"):
+            for title, role in (
+                ("理", "開設者"), ("美", "開設者"), ("ク", "開設者"), ("旅", "営業者"), ("公", "営業者"), ("興", "営業者"),
+            ):
                 sheet = book.create_sheet(title)
-                sheet.append(["施設名称", "施設所在地", "開設者名", "開設者住所（法人のみ）"])
+                sheet.append(["施設名称", "施設所在地", f"{role}名", f"{role}住所（法人のみ）"])
                 sheet.append(["○○店", "○○町中央1-2", "開設者", "○○町中央１－２"])
                 sheet.append(["○○支店", "○○町中央1-3", "株式会社○○", "○○町中央1-3"])
                 sheet.append(["○○本店", "○○町中央1-4", "開設者", ""])
             book.save(path)
             rows = list(reader(path))
-        self.assertEqual([row["name"] for row in rows], ["○○支店", "○○本店"] * 3)
+        self.assertEqual([row["name"] for row in rows], ["○○支店", "○○本店"] * 6)
         self.assertEqual({row["as_of_date"] for row in rows}, {date(2026, 11, 30)})
         self.assertEqual({row["jurisdiction"] for row in rows}, {"八雲保健所"})
 
@@ -72,7 +74,7 @@ class NorthernRegisterTests(TestCase):
         with patch.object(lists.tables, "unverified_shared_addresses", return_value=set()):
             with patch.object(lists.tables, "records", return_value=[{"name": "店舗", "address": "○○町"}]):
                 rows = list(reader(Path("register.xlsx")))
-        self.assertEqual([row["as_of_date"] for row in rows], [date(2026, 11, 30)] * 3)
+        self.assertEqual([row["as_of_date"] for row in rows], [date(2026, 11, 30)] * 6)
 
     def test_hokkaido_passes_month_end_from_link_or_filename_to_all_sheets(self):
         for title, filename, day in (
@@ -85,7 +87,7 @@ class NorthernRegisterTests(TestCase):
                     [(_, _, reader)] = lists.hokkaido("千歳保健所", "https://example.org/")()
                 with patch.object(lists.tables, "records", return_value=[{"name": "店舗", "address": "○○町"}]):
                     rows = list(reader(Path("register.xlsx")))
-                self.assertEqual([row["as_of_date"] for row in rows], [day] * 3)
+                self.assertEqual([row["as_of_date"] for row in rows], [day] * 6)
 
     def test_toyama_prefecture_uses_published_files_and_excludes_city_and_owner_names(self):
         with patch.object(lists, "fetch") as fetch:
@@ -147,11 +149,14 @@ class NorthernRegisterTests(TestCase):
             <a href="list-riyo-all.csv">理容所</a>
             <a href="list-biyo-all.csv">美容所</a>
             <a href="list-cleaning-all.csv">クリーニング所</a>
+            <a href="list-ryokan-all.csv">旅館業</a>
+            <a href="list-koyoku-all.csv">公衆浴場</a>
+            <a href="list-kogyojyo-all.csv">興行場</a>
         """
         addresses = ["中央区○○町", "札幌中央区○○町", "札幌市中央区○○町", "北海道中央区○○町", "北海道札幌市中央区○○町"]
         with patch.object(lists, "fetch", return_value=html.encode()):
             files = lists.SOURCES["sapporo_city"][2]()
-        self.assertEqual(len(files), 3)
+        self.assertEqual(len(files), 6)
         records = [{"name": "店舗", "address": addr} for addr in addresses]
         with patch.object(lists.tables, "records", return_value=records):
             for _, _, reader in files:

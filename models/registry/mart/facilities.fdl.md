@@ -48,6 +48,7 @@ sources:
 - nagoya_city
 - kumamoto_city
 - osaka_city_lodging
+- tokyo_lodging
 - nagoya_city_lodging
 - hokkaido_kushiro
 - hokkaido_urakawa
@@ -148,10 +149,11 @@ columns:
     ja: 電話番号
     en: Phone number
   description:
-    ja: 配布元が書いているときだけ入る。市外局番の無い番号には、横浜市は 045・四日市市は 059・目黒区・台東区・品川区・世田谷区・千代田区・文京区・大田区・渋谷区・豊島区・荒川区・葛飾区・中野区・江戸川区は
+    ja: 配布元が書いているときだけ入る。市外局番の無い番号には、横浜市は 045・四日市市は 059・神戸市は 078・松山市は 089・熊本市は 096・目黒区・台東区・品川区・世田谷区・千代田区・文京区・大田区・渋谷区・豊島区・荒川区・葛飾区・中野区・江戸川区は
       03 を足した
     en: Filled only when the distributor writes it. For numbers without an area code,
-      045 was added for Yokohama City, 059 for Yokkaichi City, and 03 for Meguro,
+      045 was added for Yokohama City, 059 for Yokkaichi City, 078 for Kobe City,
+      089 for Matsuyama City, 096 for Kumamoto City, and 03 for Meguro,
       Taito, Shinagawa, Setagaya, Chiyoda, Bunkyo, Ota, Shibuya, Toshima, Arakawa,
       Katsushika, Nakano and Edogawa Wards
 - name: latitude

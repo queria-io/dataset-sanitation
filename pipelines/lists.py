@@ -57,7 +57,7 @@ COLUMNS = {
     "source_row": "INTEGER",
 }
 
-TYPES = {"理容所", "美容所", "クリーニング所"}
+TYPES = {"理容所", "美容所", "クリーニング所", "旅館", "公衆浴場", "興行場"}
 ERA = {
     "M": 1867,
     "T": 1911,
@@ -71,7 +71,7 @@ ERA = {
     "令和": 2018,
 }
 WAREKI = re.compile(
-    r"(明治|大正|昭和|平成|令和|[MTSHR])\s*(\d+|元)\s*[.年]\s*(\d+)\s*[.月]\s*(\d+)"
+    r"(明治|大正|昭和|平成|令和|[MTSHR])[\s,]*(\d+|元)\s*[.年,]\s*(\d+)\s*[.月,]\s*(\d+)"
 )
 
 
@@ -94,7 +94,8 @@ def to_date(value) -> date | None:
             )
         except ValueError:
             return None
-    if m := re.fullmatch(r"(\d{4})[-/年]?(\d{1,2})[-/月]?(\d{1,2})日?", text.strip()):
+    text = re.sub(r"\s+\d{1,2}:\d{2}(:\d{2})?$", "", text.strip())
+    if m := re.fullmatch(r"(\d{4})[-/年.]?\s*(\d{1,2})[-/月.]?\s*(\d{1,2})日?", text):
         try:
             return date(*map(int, m.groups()))
         except ValueError:
@@ -161,22 +162,21 @@ Reader = Callable[[Path], Iterator[dict]]
 NAGANO_PAGE = (
     "https://www.pref.nagano.lg.jp/shokusei/kenko/shokuhin/seikatsu/opendata.html"
 )
-NAGANO_KINDS = {"barber": "理容所", "beauty": "美容所", "cleaning": "クリーニング所"}
-
 
 def nagano() -> list[tuple[str, str, Reader]]:
     """長野県（長野市・松本市を除く）。毎月の CSV（UTF-8）。列の並びは種類ごとに少し違うので位置で読む"""
-    links = page_links(NAGANO_PAGE, r"/(\d{8})(barber|beauty|cleaning)\.csv$")
+    links = page_links(NAGANO_PAGE, r"/(\d{8})(barber|beauty|cleaning|hotel)\.csv$")
     latest = max(m.group(1) for _, m in links)
 
     def reader(path: Path) -> Iterator[dict]:
         rows = list(csv.reader(io.StringIO(path.read_bytes().decode("utf-8-sig"))))
         header = rows[0]
         last = len(header) - 1  # 管轄名称
+        form = header.index("旅館業の種別") if "旅館業の種別" in header else None
         for r in rows[1:]:
-            if len(r) < len(header) or r[2] not in TYPES:
+            if len(r) < len(header) or (facility_type := facility_type_of(r[2])) is None:
                 continue
-            address = " ".join(x for x in r[5 : last - 1] if x.strip())
+            address = " ".join(x for x in r[5 : form or last - 1] if x.strip())
             city = r[4]
             # 所在地に郡名の無い行がある（「宮田村…」）。区市町村の列から郡名を足す
             if (
@@ -186,7 +186,8 @@ def nagano() -> list[tuple[str, str, Reader]]:
             ):
                 address = city.split("郡", 1)[0] + "郡" + address
             yield {
-                "facility_type": r[2],
+                "facility_type": facility_type,
+                "business_form": clean(r[form]) if form else None,
                 "name": r[3],
                 "address": f"長野県{address}",
                 "confirmed_date": to_date(r[last - 1]),
@@ -201,8 +202,8 @@ YOKOHAMA_PAGE = "https://www.city.yokohama.lg.jp/kurashi/sumai-kurashi/seikatsu/
 
 
 def yokohama() -> list[tuple[str, str, Reader]]:
-    """横浜市。種類ごとの zip に区ごとの TSV（UTF-16）。電話番号は市外局番の無い 7 桁"""
-    links = page_links(YOKOHAMA_PAGE, r"/(\d{8})(riyou|biyou|cleaning)\.zip$")
+    """横浜市。種類ごとの zip に区ごとの TSV か CSV。電話番号は市外局番の無い 7 桁"""
+    links = page_links(YOKOHAMA_PAGE, r"/(\d{8})(riyou|biyou|cleaning|ryokan|yokujyou|kougyoujyou)\.zip$")
     latest = max(m.group(1) for _, m in links)
     as_of = to_date(latest)
 
@@ -212,7 +213,8 @@ def yokohama() -> list[tuple[str, str, Reader]]:
                 if not info.filename.lower().endswith(".csv"):
                     continue
                 text = tables.decode(archive.read(info))
-                for r in csv.DictReader(io.StringIO(text), delimiter="\t"):
+                delimiter = "\t" if "\t" in text.split("\n", 1)[0] else ","
+                for r in csv.DictReader(io.StringIO(text), delimiter=delimiter):
                     if clean(r.get("業種")) not in TYPES:
                         continue
                     phone = re.sub(r"\D", "", r.get("施設電話番号") or "")
@@ -239,7 +241,7 @@ def yokohama() -> list[tuple[str, str, Reader]]:
 
 GIFU_API = "https://gifu-opendata.pref.gifu.lg.jp/api/3"
 GIFU_FULL = re.compile(
-    r"^(理容所|美容所)(?:全)?届出施設一覧表（(令和\d+年\d+月\d+日)現在）$"
+    r"^(理容所|美容所|旅館)(?:業許可|全?届出)施設一覧表（(令和\d+年\d+月\d+日)現在）$"
 )
 
 
@@ -265,6 +267,16 @@ def gifu_reader(prefix: str, jurisdiction: str, as_of: date | None) -> Reader:
     return reader
 
 
+def gifu_lodging_reader(jurisdiction: str, as_of: date | None) -> Reader:
+    return require_facilities(
+        table_reader(
+            "旅館", jurisdiction, "岐阜県", as_of=as_of, use_industry_as_form=True,
+            headers={"business_form": ("営業種別",)},
+        ),
+        f"{jurisdiction}: 旅館",
+    )
+
+
 def gifu_latest(
     packages: list[str], jurisdiction: str
 ) -> list[tuple[str, str, Reader]]:
@@ -282,20 +294,23 @@ def gifu_latest(
                     f"https://gifu-opendata.pref.gifu.lg.jp/dataset/{package}",
                 )
     return [
-        (url, page, gifu_reader(kind, jurisdiction, as_of))
+        (url, page, gifu_lodging_reader(jurisdiction, as_of) if kind == "旅館" else gifu_reader(kind, jurisdiction, as_of))
         for kind, (as_of, url, page) in best.items()
     ]
 
 
 def gifu() -> list[tuple[str, str, Reader]]:
-    """岐阜県（岐阜市を除く）は年ごとのパッケージ「理容所・美容所届出施設一覧（YYYY）」、岐阜市は 1 つのパッケージ"""
-    packages = [
-        p["name"]
-        for p in ckan_search(GIFU_API, "理容所・美容所届出施設一覧")
-        if re.fullmatch(r"理容所・美容所届出施設一覧（\d{4}[）)]", p["title"].strip())
-    ]
-    latest = sorted(packages)[-2:]  # 年の初めは新しい年のパッケージに全件一覧がまだ無い
-    return gifu_latest(latest, "岐阜県") + gifu_latest(["c212016-075"], "岐阜市")
+    """岐阜県（岐阜市を除く）は年ごとのパッケージ「…一覧（YYYY）」、岐阜市は台帳ごとに 1 つのパッケージ"""
+    files = []
+    for title in ("理容所・美容所届出施設一覧", "旅館業許可施設一覧表"):
+        packages = [
+            p["name"]
+            for p in ckan_search(GIFU_API, title)
+            if re.fullmatch(rf"{title}（\d{{4}}[）)]", p["title"].strip())
+        ]
+        # 年の初めは新しい年のパッケージに全件一覧がまだ無い
+        files += gifu_latest(sorted(packages)[-2:], "岐阜県")
+    return files + gifu_latest(["c212016-075", "c212016-077"], "岐阜市")
 
 
 def place(address: str | None, prefecture: str, city: str | None = None) -> str | None:
@@ -341,11 +356,14 @@ def table_reader(
     sheet_name: str | None = None,
     use_industry_as_form: bool = False,
     personal_name_column: str | None = None,
+    headers: dict[str, tuple[str, ...]] | None = None,
 ) -> Reader:
     """指定した業種を読む。kind が None の場合は行の業種から判定する"""
 
     def reader(path: Path | zipfile.Path) -> Iterator[dict]:
-        for r in tables.records(path, sheet_name, personal_name_column=personal_name_column):
+        for r in tables.records(
+            path, sheet_name, personal_name_column=personal_name_column, headers=headers
+        ):
             name = clean(r.get("name"))
             address = clean(r.get("address"))
             form = clean(r.get("business_form"))
@@ -360,10 +378,8 @@ def table_reader(
                 if industry.startswith("クリーニング業"):
                     facility_type = "クリーニング所"
                     form = industry
-                elif industry in TYPES:
-                    facility_type = industry
-                elif industry in KINDS:
-                    facility_type = KINDS[industry]
+                else:
+                    facility_type = facility_type_of(industry)
             if (
                 not name
                 or not address
@@ -397,6 +413,12 @@ def table_reader(
 
 
 KINDS = {"理容": "理容所", "美容": "美容所", "クリーニング": "クリーニング所"}
+LODGING_KINDS = {"旅館業": "旅館", "公衆浴場業": "公衆浴場", "興行場業": "興行場"}
+
+
+def facility_type_of(industry: str) -> str | None:
+    """行の業種（「美容所」「美容」「旅館業」）を施設の種類にそろえる"""
+    return industry if industry in TYPES else (KINDS | LODGING_KINDS).get(industry)
 
 
 def file_links(page: str, *, heading: str | None = None) -> list[tuple[str, str]]:
@@ -458,18 +480,23 @@ def linked_files(
     include_address_detail: bool = False,
     area_code: str | None = None,
     personal_name_column: str | None = None,
+    headers: dict[str, tuple[str, ...]] | None = None,
+    use_industry_as_form: bool = False,
+    date_in_file: bool = False,
 ) -> list[tuple[str, str, Reader]]:
-    """全件一覧を業種ごとに差し替える、または新しい順に並べる掲載ページ。"""
+    """全件一覧を業種ごとに差し替える、または新しい順に並べる掲載ページ。date_in_file は基準日をファイルの表題から読む。"""
     links = full_list_links(page)
     files = []
     for kind, pattern in (patterns.items() if isinstance(patterns, dict) else patterns):
         for url, title, path, as_of in links:
             if re.search(pattern, title) or re.search(pattern, path):
-                reader = table_reader(
-                    KINDS[kind] if kind else None, jurisdiction, prefecture, city,
-                    area_code=area_code, as_of=as_of, include_address_detail=include_address_detail,
-                    personal_name_column=personal_name_column,
+                read = partial(
+                    table_reader, KINDS.get(kind, kind), jurisdiction, prefecture, city,
+                    area_code=area_code, include_address_detail=include_address_detail,
+                    personal_name_column=personal_name_column, headers=headers,
+                    use_industry_as_form=use_industry_as_form,
                 )
+                reader = with_file_date(as_of, read) if date_in_file else read(as_of=as_of)
                 files.append((url, page, require_facilities(reader, url)))
                 break
         else:
@@ -532,6 +559,7 @@ def bodik_grouped(
     prefecture: str,
     package: str,
     resource_types: dict[str, str],
+    headers: dict[str, tuple[str, ...]] | None = None,
 ) -> Callable[[], list[tuple[str, str, Reader]]]:
     """複数の業種が載るパッケージから、見出しで指定した全件一覧を取得する"""
     page = f"https://data.bodik.jp/dataset/{package}"
@@ -555,7 +583,8 @@ def bodik_grouped(
                         day=calendar.monthrange(first.year, first.month)[1]
                     )
             reader = table_reader(
-                KINDS[kind], jurisdiction, prefecture, city=jurisdiction, as_of=as_of
+                KINDS.get(kind, kind), jurisdiction, prefecture, city=jurisdiction,
+                as_of=as_of, headers=headers,
             )
             found.append(
                 (
@@ -663,7 +692,12 @@ def shizuoka_prefecture() -> list[tuple[str, str, Reader]]:
 
 
 NAGOYA_PAGE = "https://www.city.nagoya.jp/kenkofukushi/eisei/1014926/1015506/1015507.html"
-KUMAMOTO_PAGES = {50: "理容所", 51: "美容所", 52: "クリーニング所"}
+KUMAMOTO_PAGES = {
+    50: ("理容所", "理容所"),
+    51: ("美容所", "美容所"),
+    52: ("クリーニング所", "クリーニング所"),
+    53: ("旅館業許可施設", "旅館"),
+}
 
 
 def latest_city_register(page: str, kind: str) -> tuple[date, str]:
@@ -706,9 +740,9 @@ def nagoya() -> list[tuple[str, str, Reader]]:
 
 def kumamoto() -> list[tuple[str, str, Reader]]:
     files = []
-    for page_id, kind in KUMAMOTO_PAGES.items():
+    for page_id, (title, kind) in KUMAMOTO_PAGES.items():
         page = f"https://www.city.kumamoto.jp/dynamic/opendata/pub/detail.aspx?c_id=38&id={page_id}"
-        as_of, url = latest_city_register(page, kind)
+        as_of, url = latest_city_register(page, title)
         reader = table_reader(
             kind,
             "熊本市",
@@ -716,6 +750,8 @@ def kumamoto() -> list[tuple[str, str, Reader]]:
             area_code="096",
             as_of=as_of,
             include_address_detail=True,
+            # 旅館の一覧は「営業所所在地1」に郵便番号が入っている
+            headers={"address": ("営業所所在地２",)} if kind == "旅館" else None,
         )
         files.append((url, page, require_facilities(reader, f"熊本市: {kind}")))
     return files
@@ -730,11 +766,18 @@ def nagoya_lodging() -> list[tuple[str, str, Reader]]:
     return [(url, NAGOYA_LODGING_PAGE, require_facilities(reader, "名古屋市: 旅館"))]
 
 
+def with_file_date(as_of: date | None, reader: Callable[..., Reader]) -> Reader:
+    """カタログに基準日が無ければ、ファイルの表題から読む"""
+    return lambda path: reader(as_of=as_of or register_date(tables.preamble(path)))(path)
+
+
 def bodik_permits(
     jurisdiction: str,
     prefecture: str,
     packages: dict[str, str],
     city: str | None = None,
+    area_code: str | None = None,
+    headers: dict[str, tuple[str, ...]] | None = None,
 ) -> Callable[[], list[tuple[str, str, Reader]]]:
     """旅館業・公衆浴場・興行場の許可台帳から、業種ごとに最新の全件一覧を読む。"""
 
@@ -744,9 +787,12 @@ def bodik_permits(
         for (url, page, resource), kind in zip(found, packages.values(), strict=True):
             title = re.sub(r"\d{4}\((令和\d+)\)年", r"\1年", resource.get("name") or "")
             as_of = register_date(title) or register_date(resource.get("description") or "")
-            reader = table_reader(
-                kind, jurisdiction, prefecture, city=city, as_of=as_of,
-                include_address_detail=True, use_industry_as_form=True,
+            reader = with_file_date(
+                as_of or to_date((re.search(r"(?<!\d)20\d{6}(?!\d)", title) or [None])[0]),
+                partial(
+                    table_reader, kind, jurisdiction, prefecture, city=city, area_code=area_code,
+                    include_address_detail=True, use_industry_as_form=True, headers=headers,
+                ),
             )
             result.append((url, page, require_facilities(reader, f"{jurisdiction}: {kind}")))
         return result
@@ -772,13 +818,15 @@ def hokkaido(
     office: str,
     page: str,
     *,
-    sheet_names: tuple[str, str, str] = ("理容師法", "美容師法", "クリーニング業法"),
+    sheet_names: tuple[str, ...] = (
+        "理容師法", "美容師法", "クリーニング業法", "旅館業法", "公衆浴場法", "興行場法",
+    ),
     exclude_unverified_operator_addresses: bool = False,
     heading: str | None = None,
 ):
     """道立保健所の生活衛生関係施設一覧は、根拠法ごとにシートが分かれている。"""
     def reader(path: Path, *, as_of: date | None) -> Iterator[dict]:
-        kinds = ("理容所", "美容所", "クリーニング所")
+        kinds = ("理容所", "美容所", "クリーニング所", "旅館", "公衆浴場", "興行場")
         for sheet, kind in zip(sheet_names, kinds, strict=True):
             # 数字だけのファイル名は表題の年月と異なる場合がある（留萌）。
             day = as_of
@@ -790,7 +838,9 @@ def hokkaido(
                 tables.unverified_shared_addresses(path, sheet)
                 if exclude_unverified_operator_addresses else set()
             )
-            for row in require_facilities(read, f"{office} {sheet}")(path):
+            # 公衆浴場と興行場は、該当する施設の無い保健所がある
+            required = kind not in ("公衆浴場", "興行場")
+            for row in (require_facilities(read, f"{office} {sheet}") if required else read)(path):
                 if (
                     not unsafe
                     or tables.normalized_address(row["address"]).removeprefix("北海道") not in unsafe
@@ -890,7 +940,10 @@ def toyama_prefecture() -> list[tuple[str, str, Reader]]:
 
 def ehime() -> list[tuple[str, str, Reader]]:
     files = []
-    for number, kind in ((2308, "理容所"), (2309, "美容所"), (2310, "クリーニング所")):
+    for number, kind in (
+        (2308, "理容所"), (2309, "美容所"), (2310, "クリーニング所"),
+        (2311, "興行場"), (2312, "旅館"), (2313, "公衆浴場"),
+    ):
         page = f"https://www.pref.ehime.jp/opendata-catalog/dataset/{number}.html"
         # 月別の新規分と、複数年の全件一覧が混在する。
         candidates = [
@@ -963,25 +1016,30 @@ def shimane_registers(matsue: bool) -> list[tuple[str, str, Reader]]:
     # 松江市は業種別、県は月別のデータセット。いずれも更新順に並ぶ。
     root = "https://shimane-opendata.jp/datasets"
     if matsue:
-        pages = [f"{root}/{number}" for number in (1254, 898, 899)]
+        pages = [f"{root}/{number}" for number in (1254, 898, 899, 900, 901, 902)]
     else:
         search = f"{root}?keyword={quote('生活衛生営業施設一覧')}"
         pages = [url for url, text in file_links(search)
                  if url.startswith(root + "/") and "【島根県】生活衛生営業施設一覧" in text][:1]
     city = "松江市" if matsue else None
+    registers = {kind: f"{kind}一覧" for kind in KINDS.values()}
+    if matsue:
+        registers |= {"旅館": "旅館業施設一覧", "公衆浴場": "公衆浴場一覧", "興行場": "興行場一覧"}
+    forms = {"公衆浴場": "公衆浴場の種類", "興行場": "興行場の種別"}
     found = {}
     for page in pages:
         for detail, label in file_links(page):
             # 一覧リンクの末尾に表示される形式を確認する（ダウンロード URL に拡張子がない）。
             if "/resources/" not in detail or "新規" in label or not label.upper().endswith("XLSX"):
                 continue
-            for kind in KINDS.values():
-                if kind in found or f"{kind}一覧" not in label:
+            for kind, title in registers.items():
+                if kind in found or title not in label:
                     continue
                 [(url, _)] = page_links(detail, r"/resource_download/\d+$")
-                reader = table_reader(kind, city or "島根県", "島根県", city)
+                headers = {"business_form": (forms[kind],)} if kind in forms else None
+                reader = table_reader(kind, city or "島根県", "島根県", city, headers=headers)
                 found[kind] = (url, detail, require_facilities(reader, url))
-    if len(found) != len(KINDS):
+    if len(found) != len(registers):
         raise SystemExit(f"{city or '島根県'}: 全件一覧がそろわない")
     return list(found.values())
 
@@ -1034,9 +1092,14 @@ def kochi_city() -> list[tuple[str, str, Reader]]:
     if not marker:
         raise SystemExit("高知市: 全件情報の区切りが無い")
     files = []
-    for kind in ("理容所", "美容所"):
-        [(href, label)] = re.findall(rf'<a href="([^"]+\.xlsx)">{kind}一覧([^<]*)', full)
-        reader = table_reader(kind, "高知市", "高知県", "高知市", as_of=register_date(label), include_address_detail=True)
+    for title, kind in (("理容所", "理容所"), ("美容所", "美容所"), ("旅館業", "旅館")):
+        [(href, label)] = re.findall(rf'<a href="([^"]+\.xlsx)">{title}一覧([^<]*)', full)
+        reader = table_reader(
+            kind, "高知市", "高知県", "高知市", as_of=register_date(label), include_address_detail=True,
+            headers={
+                "address": ("所在地住所名称",), "address_detail": ("所在地方書",), "business_form": ("種別名称",),
+            },
+        )
         url = urljoin(page, href)
         files.append((url, page, require_facilities(reader, url)))
     return files
@@ -1045,15 +1108,20 @@ def kochi_city() -> list[tuple[str, str, Reader]]:
 TOKYO_CATALOG = "https://catalog.data.metro.tokyo.lg.jp"
 
 
-def tokyo_registers(ward: str, code: str) -> list[tuple[str, str, Reader]]:
+TOKYO_REGISTERS = {f"{kind}台帳": kind for kind in KINDS.values()}
+TOKYO_LODGING = {"宿泊施設（旅館台帳）": "旅館"}
+
+
+def tokyo_registers(
+    ward: str, code: str, registers: dict[str, str] = TOKYO_REGISTERS
+) -> list[tuple[str, str, Reader]]:
     # パッケージ名に年度が入るため、公開者と台帳名で検索する。
     packages = ckan_search(
         f"{TOKYO_CATALOG}/api/3",
-        f"organization:t{code} AND title:(理容所台帳 OR 美容所台帳 OR クリーニング所台帳)",
+        f"organization:t{code} AND title:({' OR '.join(registers)})",
     )
     files = []
-    for kind in KINDS.values():
-        title = f"{kind}台帳"
+    for title, kind in registers.items():
         candidates = [
             (
                 resource.get("last_modified") or resource["created"],
@@ -1170,9 +1238,12 @@ def nakano() -> list[tuple[str, str, Reader]]:
     ]
 
 
-def ward_registers(ward: str, page: str, patterns: dict[str | None, str]):
+LODGING_REGISTERS = {"旅館": "旅館業一覧", "公衆浴場": "公衆浴場一覧", "興行場": "興行場一覧"}
+
+
+def ward_registers(ward: str, page: str, patterns: dict[str | None, str], headers=None):
     return lambda: linked_files(
-        page, patterns, ward, "東京都", ward, area_code="03", include_address_detail=True
+        page, patterns, ward, "東京都", ward, area_code="03", include_address_detail=True, headers=headers
     )
 
 
@@ -1451,7 +1522,7 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
         "北海道（八雲保健所）", "CC-BY-4.0",
         hokkaido(
             "八雲保健所", "https://www.oshima.pref.hokkaido.lg.jp/hk/ykh/eiseilist.html",
-            sheet_names=("理", "美", "ク"), exclude_unverified_operator_addresses=True,
+            sheet_names=("理", "美", "ク", "旅", "公", "興"), exclude_unverified_operator_addresses=True,
         ),
     ),
     "hokkaido_chitose": (
@@ -1498,7 +1569,10 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
         "札幌市", "CC-BY-4.0",
         lambda: linked_files(
             "https://ckan.pf-sapporo.jp/dataset/sapporo_environmental_hygiene_services",
-            {"理容": "-riyo-", "美容": "-biyo-", "クリーニング": "-cleaning-"},
+            {
+                "理容": "-riyo-", "美容": "-biyo-", "クリーニング": "-cleaning-",
+                "旅館": "-ryokan-", "公衆浴場": "-koyoku-", "興行場": "-kogyojyo-",
+            },
             "札幌市", "北海道", city="札幌市", include_address_detail=True,
         ),
     ),
@@ -1506,23 +1580,36 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
         "盛岡市", "CC-BY-4.0",
         lambda: linked_files(
             "https://www.city.morioka.iwate.jp/kenko_fukushi/hokenjo/shokuhineisei/seikatsueisei/1034998.html",
-            {"理容": "_riyou_", "美容": "_biyou_", "クリーニング": "_cleaning_"},
+            {
+                "理容": "_riyou_", "美容": "_biyou_", "クリーニング": "_cleaning_",
+                "旅館": "_ryokan_", "公衆浴場": "_kousyuuyokuzyou_", "興行場": "_kougyou_",
+            },
             "盛岡市", "岩手県",
         ),
     ),
     "akita_city": (
         "秋田市", "CC-BY-4.0",
-        lambda: linked_files(
-            "https://www.city.akita.lg.jp/kurashi/kenko/1005367/1012953/1027245.html",
-            {"理容": "理容師法", "美容": "美容師法"},
-            "秋田市", "秋田県",
-        ),
+        lambda: [
+            *linked_files(
+                "https://www.city.akita.lg.jp/kurashi/kenko/1005367/1012953/1027245.html",
+                {"理容": "理容師法", "美容": "美容師法"},
+                "秋田市", "秋田県",
+            ),
+            *linked_files(
+                "https://www.city.akita.lg.jp/kurashi/kenko/1005367/1012953/1020120.html",
+                {"旅館": "旅館"}, "秋田市", "秋田県", date_in_file=True,
+                headers={"business_form": ("営業種別",)},
+            ),
+        ],
     ),
     "fukushima_city": (
         "福島市", "CC-BY-2.1-JP",
         lambda: linked_files(
             "https://www.city.fukushima.fukushima.jp/soshiki/2/1005/1/1/5/1_1/index.html",
-            {"理容": "nendomatsuriyou", "美容": "nendomatsubiyou", "クリーニング": "nendomatsucleaning"},
+            {
+                "理容": "nendomatsuriyou", "美容": "nendomatsubiyou", "クリーニング": "nendomatsucleaning",
+                "旅館": "nendomatsuryokan", "興行場": "nendomatsukougyoujou",
+            },
             "福島市", "福島県", "福島市",
         ),
     ),
@@ -1543,8 +1630,12 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
                 ("美容", "施設一覧（美容所）"),
                 ("クリーニング", "クリーニング所・一般"),
                 ("クリーニング", "クリーニング所・取次店"),
+                ("旅館", "施設一覧（旅館業）"),
+                ("公衆浴場", "施設一覧（公衆浴場）"),
+                ("興行場", "施設一覧（興行場）"),
             ],
             "水戸市", "茨城県",
+            headers={"address": ("所在地_住所",), "phone": ("所在地_電話番号",)},
         ),
     ),
     "utsunomiya_city": (
@@ -1570,7 +1661,10 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
         "川崎市", "CC-BY-4.0",
         lambda: linked_files(
             "https://www.city.kawasaki.jp/350/page/0000120745.html",
-            {"理容": "理容所一覧", "美容": "美容所一覧", "クリーニング": "クリーニング所一覧"},
+            {
+                "理容": "理容所一覧", "美容": "美容所一覧", "クリーニング": "クリーニング所一覧",
+                "旅館": "旅館業一覧", "公衆浴場": "公衆浴場一覧", "興行場": "興行場一覧",
+            },
             "川崎市", "神奈川県", "川崎市", include_address_detail=True,
         ),
     ),
@@ -1580,7 +1674,9 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
         "富山市", "CC-BY",
         lambda: [
             item
-            for code, kind in (("02", "理容"), ("03", "美容"), ("06", "クリーニング"))
+            for code, kind in (
+                ("02", "理容"), ("03", "美容"), ("06", "クリーニング"), ("04", "公衆浴場"), ("05", "旅館"),
+            )
             for item in linked_files(
                 f"https://opdt.city.toyama.lg.jp/dataset/seikatsu-eisei{code}",
                 {kind: r"/download/.*\.xlsx$"}, "富山市", "富山県",
@@ -1591,7 +1687,10 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
         "長野市", "CC-BY-4.0",
         lambda: linked_files(
             "https://www.city.nagano.nagano.jp/n023500/contents/p004876.html",
-            {"理容": "_riyoujyo_", "美容": "_biyoujyo_", "クリーニング": "_kuriningu_"},
+            {
+                "理容": "_riyoujyo_", "美容": "_biyoujyo_", "クリーニング": "_kuriningu_",
+                "旅館": "_ryokangyou_", "公衆浴場": "_kousyuyokujyou_", "興行場": "_kougyoujo_",
+            },
             "長野市", "長野県",
         ),
     ),
@@ -1607,7 +1706,10 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
         "兵庫県", "CC-BY-2.1-JP",
         lambda: linked_files(
             "https://web.pref.hyogo.lg.jp/kf14/kankyoueigyoushisetsu_list.html",
-            {"理容": "_barbershop_all", "美容": "_beauty_salon_all", "クリーニング": "_cleaningbusiness_all"},
+            {
+                "理容": "_barbershop_all", "美容": "_beauty_salon_all", "クリーニング": "_cleaningbusiness_all",
+                "旅館": "_hotel_all",
+            },
             "兵庫県", "兵庫県",
         ),
     ),
@@ -1615,8 +1717,11 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
         "神戸市", "CC-BY",
         lambda: linked_files(
             "https://catalog.city.kobe.lg.jp/dataset/6359-7-2-0-3-1d5b2e5dd4d08682-13735f433d37638d",
-            {"理容": r"_riyousho\.csv", "美容": r"_biyousho\.csv", "クリーニング": r"_cleaning\.csv"},
-            "神戸市", "兵庫県", "神戸市", include_address_detail=True,
+            {
+                "理容": r"_riyousho\.csv", "美容": r"_biyousho\.csv", "クリーニング": r"_cleaning\.csv",
+                "旅館": r"_ryokan\.csv",
+            },
+            "神戸市", "兵庫県", "神戸市", include_address_detail=True, area_code="078",
         ),
     ),
     "nara_city": (
@@ -1630,20 +1735,33 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
     "matsue": ("松江市", "PDL-1.0", lambda: shimane_registers(True)),
     "fukuyama": (
         "福山市", "CC-BY",
-        lambda: linked_files(
-            "https://data.city.fukuyama.hiroshima.jp/dataset/licensed_env",
-            {None: r"riyoushobiyousho\.csv", "クリーニング": r"kuri-ninngu\.csv"},
-            "福山市", "広島県", "福山市",
-        ),
+        lambda: [
+            *linked_files(
+                "https://data.city.fukuyama.hiroshima.jp/dataset/licensed_env",
+                {None: r"riyoushobiyousho\.csv", "クリーニング": r"kuri-ninngu\.csv"},
+                "福山市", "広島県", "福山市",
+            ),
+            *linked_files(
+                "https://data.city.fukuyama.hiroshima.jp/dataset/licensed_env",
+                {
+                    "旅館": r"/ryokanngyou\.csv", "公衆浴場": r"/koushuuyokujou\.csv",
+                    "興行場": r"/kougyoujou\.csv",
+                },
+                "福山市", "広島県", "福山市", use_industry_as_form=True,
+            ),
+        ],
     ),
     "ehime": ("愛媛県", "CC-BY-4.0", ehime),
     "matsuyama": (
         "松山市", "CC-BY-4.0",
         lambda: [
-            file for kind, slug in (("理容", "riyousho"), ("美容", "biyousho"), ("クリーニング", "cleaning"))
+            file for kind, slug in (
+                ("理容", "riyoushozensisetu"), ("美容", "biyoushozensisetu"), ("クリーニング", "cleaningzensisetu"),
+                ("旅館", "ryokanzensisetu"), ("公衆浴場", "kouyokuzensisetu"), ("興行場", "kougyouzyou"),
+            )
             for file in linked_files(
-                f"https://www.city.matsuyama.ehime.jp/shisei/opendata/metadata/{slug}zensisetu.html",
-                {kind: r"\.zen\.xls"}, "松山市", "愛媛県", "松山市", include_address_detail=True,
+                f"https://www.city.matsuyama.ehime.jp/shisei/opendata/metadata/{slug}.html",
+                {kind: r"\.xls"}, "松山市", "愛媛県", "松山市", include_address_detail=True, area_code="089",
             )
         ],
     ),
@@ -1664,7 +1782,8 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
         ward_registers(
             "台東区",
             "https://www.city.taito.lg.jp/kenchiku/jutaku/eisei/shisetsuichiran.html",
-            {"理容": r"riyou_all\.csv", "美容": r"biyou_all\.csv", "クリーニング": r"cleaning_all\.csv"},
+            {"理容": r"riyou_all\.csv", "美容": r"biyou_all\.csv", "クリーニング": r"cleaning_all\.csv",
+             "旅館": r"ryokan_all\.csv"},
         ),
     ),
     "shinagawa": (
@@ -1673,7 +1792,7 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
         ward_registers(
             "品川区",
             "https://www.city.shinagawa.tokyo.jp/kenko/eisei/1003133/1010002.html",
-            {kind: f"{name}一覧" for kind, name in KINDS.items()},
+            {kind: f"{name}一覧" for kind, name in KINDS.items()} | LODGING_REGISTERS,
         ),
     ),
     "setagaya": (
@@ -1682,7 +1801,7 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
         ward_registers(
             "世田谷区",
             "https://www.city.setagaya.lg.jp/02245/3224.html",
-            {"理容": "理容所一覧", "美容": "美容所一覧", "クリーニング": "クリーニング一覧"},
+            {"理容": "理容所一覧", "美容": "美容所一覧", "クリーニング": "クリーニング一覧"} | LODGING_REGISTERS,
         ),
     ),
     "nakano": ("中野区", "CC-BY-4.0", nakano),
@@ -1692,9 +1811,73 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
         ward_registers(
             "江戸川区",
             "https://www.city.edogawa.tokyo.jp/e055/kenko/eisei/kankyo/open_data.html",
-            {kind: f"{name}施設一覧" for kind, name in KINDS.items()},
+            {kind: f"{name}施設一覧" for kind, name in KINDS.items()}
+            | {"旅館": "旅館業施設一覧", "公衆浴場": "公衆浴場施設一覧", "興行場": "興行場施設一覧"},
+            headers={"business_form": ("施設（種類）",)},
         ),
     ),
+    "osaka_lodging": (
+        "大阪府", "CC-BY-4.0",
+        bodik_permits("大阪府", "大阪府", {"270008_ryokan": "旅館"}),
+    ),
+    "neyagawa_lodging": (
+        "寝屋川市", "CC-BY-4.0",
+        bodik_permits(
+            "寝屋川市", "大阪府", {"272159_ryokan": "旅館"}, city="寝屋川市",
+            headers={"business_form": ("営業種別",), "address_detail": ("方書",)},
+        ),
+    ),
+    "yokkaichi_lodging": (
+        "四日市市", "CC-BY-4.0",
+        bodik_permits(
+            "四日市市", "三重県", {"242021_00114": "旅館"}, city="四日市市",
+            area_code="059", headers={"business_form": ("業態",)},
+        ),
+    ),
+    "otsu_permits": (
+        "大津市", "CC-BY",
+        bodik_permits("大津市", "滋賀県", {
+            "252018_p_56091": "旅館",
+            "252018_p_6814_1468218575630": "興行場",
+        }, city="大津市"),
+    ),
+    "funabashi_permits": (
+        "船橋市", "CC-BY-4.0",
+        bodik_permits("船橋市", "千葉県", {
+            "122041_20260401_seikatsueisei-eigyoushisetsu_ryokann": "旅館",
+            "122041_20260401_seikatsueisei-eigyoushisetsu_kousyuuyokujyou": "公衆浴場",
+            "122041_20260401_seikatsueisei-eigyoushisetsu_kougyoujyou": "興行場",
+        }, city="船橋市"),
+    ),
+    "meguro_theater": (
+        "目黒区", "CC-BY-4.0",
+        bodik_permits(
+            "目黒区", "東京都", {"131105_entertainment_place": "興行場"}, city="目黒区", area_code="03"
+        ),
+    ),
+    "yokosuka_lodging": (
+        "横須賀市", "CC-BY-4.0",
+        bodik_grouped(
+            "横須賀市", "神奈川県", "142018_00_19_environmental_sanitation_facilities",
+            {"旅館業一覧": "旅館"}, headers={"address": ("町名", "番地")},
+        ),
+    ),
+} | {
+    f"{source_id}_lodging": (
+        ward, "CC-BY-4.0", partial(tokyo_registers, ward, code, TOKYO_LODGING)
+    )
+    for source_id, ward, code in (
+        ("chiyoda", "千代田区", "131016"),
+        ("bunkyo", "文京区", "131059"),
+        ("koto", "江東区", "131083"),
+        ("ota", "大田区", "131113"),
+        ("shibuya", "渋谷区", "131130"),
+        ("toshima", "豊島区", "131164"),
+        ("arakawa", "荒川区", "131181"),
+        ("itabashi", "板橋区", "131199"),
+        ("nerima", "練馬区", "131202"),
+        ("katsushika", "葛飾区", "131229"),
+    )
 }
 
 

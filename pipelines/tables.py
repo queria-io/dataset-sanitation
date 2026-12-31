@@ -12,6 +12,7 @@ import time
 import unicodedata
 from collections.abc import Iterator
 from datetime import date, timedelta
+from itertools import takewhile
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 from zipfile import Path as ZipPath
@@ -206,8 +207,12 @@ def records(
     sheet_name: str | None = None,
     *,
     personal_name_column: str | None = None,
+    headers: dict[str, tuple[str, ...]] | None = None,
 ) -> Iterator[dict]:
-    """見出しの名前を出力の列名に置き換えた dict を返す。見出しの無いシート・ファイルは何も返さない"""
+    """見出しの名前を出力の列名に置き換えた dict を返す。見出しの無いシート・ファイルは何も返さない。
+
+    headers は HEADERS より優先する見出し（出力の列→見出し）。見出しが複数あれば、値を順につなげる。
+    """
     rows = (
         excel_rows(path, sheet_name)
         if isinstance(path, Path) and path.suffix in (".xls", ".xlsx", ".xlsm")
@@ -222,6 +227,10 @@ def records(
             for field, heads in HEADERS.items()
             for h in heads
             if h in names
+        } | {
+            field: tuple(map(names.index, heads))
+            for field, heads in (headers or {}).items()
+            if set(heads) <= set(names)
         }
         if "name" in found and "address" in found:
             columns = found
@@ -236,9 +245,20 @@ def records(
                 name = key(unicodedata.normalize("NFKC", str(row[columns["name"]] or "")))
                 if owner and owner in name and not CORPORATE_NAME.search(owner):
                     continue
-            yield {
-                field: row[i] if i < len(row) else None for field, i in columns.items()
-            }
+            yield {field: cell(row, i) for field, i in columns.items()}
+
+
+def cell(row: list, index: int | tuple[int, ...]):
+    if isinstance(index, tuple):
+        return "".join(str(cell(row, i) or "").strip() for i in index)
+    return row[index] if index < len(row) else None
+
+
+def preamble(path: Path) -> str:
+    """見出しより上にある表題や注記（値が 1 つだけの行）"""
+    rows = excel_rows(path) if path.suffix in (".xls", ".xlsx") else csv_rows(path)
+    filled = ([c for c in row if c not in (None, "")] for row in rows)
+    return "\n".join(str(row[0]) for row in takewhile(lambda row: len(row) == 1, filter(None, filled)))
 
 
 
@@ -256,8 +276,9 @@ def unverified_shared_addresses(path: Path, sheet: str) -> set[str]:
     else:
         raise ValueError(f"{sheet}: 施設所在地の見出しが見つからない")
     address = header.index("施設所在地")
-    operator = header.index("開設者名")
-    operator_address = header.index("開設者住所（法人のみ）")
+    role = "開設者" if "開設者名" in header else "営業者"
+    operator = header.index(f"{role}名")
+    operator_address = header.index(f"{role}住所（法人のみ）")
     corporation = re.compile(r"株式会社|有限会社|合同会社|合資会社|合名会社|法人|協同組合|\(株\)|\(有\)")
     unsafe = set()
     for row in rows:
