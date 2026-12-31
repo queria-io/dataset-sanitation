@@ -48,6 +48,7 @@ sources:
 - nagoya_city
 - kumamoto_city
 - osaka_city_lodging
+- tokyo_lodging
 - nagoya_city_lodging
 - hokkaido_kushiro
 - hokkaido_urakawa

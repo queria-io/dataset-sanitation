@@ -2,7 +2,7 @@
 
 都道府県・市区が公開する理容所・美容所・クリーニング所・旅館業・公衆浴場・興行場の施設の一覧を、SQL で検索できる 1 つのテーブルにそろえたデータセットです。施設名・所在地・電話番号・確認年月日を収録し、毎月取り直します。
 
-旅館業は福岡市・北九州市・大分県・三重県・那覇市、公衆浴場は大分県・福岡市、興行場は大分県・静岡市の BODIK 掲載分も収録します。各行の出典 URL と利用条件から配布元を確認できます。
+旅館業は福岡市・北九州市・大分県・三重県・那覇市・大阪府・寝屋川市・四日市市・大津市・船橋市・横須賀市、公衆浴場は大分県・福岡市・船橋市、興行場は大分県・静岡市・大津市・船橋市・目黒区の BODIK 掲載分も収録します。各行の出典 URL と利用条件から配布元を確認できます。
 
 ## 出典と利用条件
 
@@ -26,6 +26,11 @@
 | [熊本市オープンデータ](https://www.city.kumamoto.jp/dynamic/opendata/pub/default.aspx?c_id=38) | 熊本市 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
 | [名古屋市 旅館業施設一覧](https://www.city.nagoya.jp/kenkofukushi/eisei/1014926/1015508/1015513.html) | 名古屋市 | 旅館 | CC BY 4.0 |
 | [大阪市 旅館業施設一覧](https://www.city.osaka.lg.jp/kenko/page/0000382418.html) | 大阪市 | 旅館（旅館・ホテル営業・簡易宿所営業・下宿営業） | CC BY 4.0 |
+| [BODIK 大阪府 旅館業法に基づく営業許可施設一覧](https://data.bodik.jp/dataset/270008_ryokan) | 大阪府（保健所を置く市を除く） | 旅館 | CC BY 4.0 |
+| BODIK 寝屋川市・四日市市・船橋市・横須賀市 | 各市 | [旅館（寝屋川市）](https://data.bodik.jp/dataset/272159_ryokan)・[旅館（四日市市）](https://data.bodik.jp/dataset/242021_00114)・[旅館](https://data.bodik.jp/dataset/122041_20260401_seikatsueisei-eigyoushisetsu_ryokann)と[公衆浴場](https://data.bodik.jp/dataset/122041_20260401_seikatsueisei-eigyoushisetsu_kousyuuyokujyou)と[興行場（船橋市）](https://data.bodik.jp/dataset/122041_20260401_seikatsueisei-eigyoushisetsu_kougyoujyou)・[旅館（横須賀市）](https://data.bodik.jp/dataset/142018_00_19_environmental_sanitation_facilities) | CC BY 4.0 |
+| BODIK 大津市 | 大津市 | [旅館](https://data.bodik.jp/dataset/252018_p_56091)・[興行場](https://data.bodik.jp/dataset/252018_p_6814_1468218575630) | CC BY |
+| [BODIK 目黒区 興行場](https://data.bodik.jp/dataset/131105_entertainment_place) | 目黒区 | 興行場 | CC BY 4.0 |
+| [東京都オープンデータカタログ](https://catalog.data.metro.tokyo.lg.jp/) 宿泊施設（旅館台帳） | 千代田区・文京区・台東区・江東区・品川区・大田区・渋谷区・豊島区・荒川区・板橋区・練馬区・葛飾区 | 旅館 | CC BY 4.0 |
 | [北海道（釧路保健所）](https://www.kushiro.pref.hokkaido.lg.jp/hk/hgc/seikatuweb/kannkyouweb/261641.html) | 釧路保健所管内 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
 | [北海道（浦河保健所）](https://www.hidaka.pref.hokkaido.lg.jp/hk/hgc/sisetuitiran.html) | 浦河保健所管内 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
 | [北海道（八雲保健所）](https://www.oshima.pref.hokkaido.lg.jp/hk/ykh/eiseilist.html) | 八雲保健所管内 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
@@ -107,6 +112,7 @@ ORDER BY salons DESC;
 
 - 配布元ごとに、取得した時点で最新の全件一覧を読みます。一覧の更新は配布元によって毎月から年 1 回までまちまちです（`as_of_date`）
 - 一覧に載るのは届出をして使用の確認を受けた施設（旅館業・公衆浴場・興行場は営業の許可を受けた施設）です。廃止の届出が出ていない閉店した施設が残ることがあります
+- 東京都の 12 区の宿泊施設（旅館台帳）は、カタログに基準日の記載がないため `as_of_date` が空です。江東区・大田区・豊島区・葛飾区は許可年月日、江東区・豊島区・葛飾区は営業の種別も配布元に記載がありません
 - 港区・中野区は、区のサーバーから GitHub Actions で取得できないため、日本の回線で取得したファイルを [assets.queria.io](https://assets.queria.io) に置いて読みます。`registry.source_files` の `url` と `retrieved_at` は区のサーバーから取得したときのものです
 - 富山県は、県の掲載ページで確認した2026年3月31日時点のExcelを配布URLから取得します。次の全件一覧が出たら、`pipelines/lists.py` の配布URLと基準日を更新します
 - 緯度経度と市区町村コード（`latitude`・`longitude`・`city_code`）は、所在地から [Queria の geocoder](https://geocoder.queria.io) で求めたものです。`geocoding_level` が `city` の行は市区町村の代表点です
@@ -134,7 +140,7 @@ uv run python scripts/refresh_snapshots.py --upload
 
 収録している配布元は、長野県（長野市・松本市を除く）・岐阜県・岐阜市・横浜市と、BODIK オープンデータカタログに一覧を載せている大阪府・三重県・大分県・静岡市・福岡市・寝屋川市・四日市市・大津市・船橋市・目黒区・大分市・長崎市・鹿角市・北九州市・豊田市・横須賀市・豊中市・前橋市、静岡県オープンデータカタログの静岡県と浜松市、名古屋市、熊本市です。
 
-北海道の道立13保健所と、札幌市・盛岡市・秋田市・福島市・いわき市・水戸市・宇都宮市・八王子市・川崎市・藤沢市・富山市・長野市・京都市・吹田市・兵庫県・神戸市・奈良市・島根県・松江市・福山市・愛媛県・松山市・高知市・千代田区・文京区・大田区・渋谷区・豊島区・荒川区・葛飾区・港区・台東区・品川区・世田谷区・中野区・江戸川区の一覧も加工して収録しています。旅館業は大阪市・福岡市・北九州市・大分県・三重県・那覇市・名古屋市、公衆浴場は大分県・福岡市、興行場は大分県・静岡市の一覧を収録しています。各行の publisher・source_page_url・source_url・license_id で公開者・掲載ページ・ファイル・利用条件を確認できます。
+北海道の道立13保健所と、札幌市・盛岡市・秋田市・福島市・いわき市・水戸市・宇都宮市・八王子市・川崎市・藤沢市・富山市・長野市・京都市・吹田市・兵庫県・神戸市・奈良市・島根県・松江市・福山市・愛媛県・松山市・高知市・千代田区・文京区・大田区・渋谷区・豊島区・荒川区・葛飾区・港区・台東区・品川区・世田谷区・中野区・江戸川区の一覧も加工して収録しています。旅館業は大阪府・大阪市・寝屋川市・福岡市・北九州市・大分県・三重県・四日市市・那覇市・名古屋市・大津市・船橋市・横須賀市と、東京都の 12 区（千代田区・文京区・台東区・江東区・品川区・大田区・渋谷区・豊島区・荒川区・板橋区・練馬区・葛飾区）、公衆浴場は大分県・福岡市・船橋市、興行場は大分県・静岡市・大津市・船橋市・目黒区の一覧を収録しています。各行の publisher・source_page_url・source_url・license_id で公開者・掲載ページ・ファイル・利用条件を確認できます。
 
 ## ライセンス
 

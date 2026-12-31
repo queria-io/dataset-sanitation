@@ -341,11 +341,14 @@ def table_reader(
     sheet_name: str | None = None,
     use_industry_as_form: bool = False,
     personal_name_column: str | None = None,
+    headers: dict[str, tuple[str, ...]] | None = None,
 ) -> Reader:
     """指定した業種を読む。kind が None の場合は行の業種から判定する"""
 
     def reader(path: Path | zipfile.Path) -> Iterator[dict]:
-        for r in tables.records(path, sheet_name, personal_name_column=personal_name_column):
+        for r in tables.records(
+            path, sheet_name, personal_name_column=personal_name_column, headers=headers
+        ):
             name = clean(r.get("name"))
             address = clean(r.get("address"))
             form = clean(r.get("business_form"))
@@ -532,6 +535,7 @@ def bodik_grouped(
     prefecture: str,
     package: str,
     resource_types: dict[str, str],
+    headers: dict[str, tuple[str, ...]] | None = None,
 ) -> Callable[[], list[tuple[str, str, Reader]]]:
     """複数の業種が載るパッケージから、見出しで指定した全件一覧を取得する"""
     page = f"https://data.bodik.jp/dataset/{package}"
@@ -555,7 +559,8 @@ def bodik_grouped(
                         day=calendar.monthrange(first.year, first.month)[1]
                     )
             reader = table_reader(
-                KINDS[kind], jurisdiction, prefecture, city=jurisdiction, as_of=as_of
+                KINDS.get(kind, kind), jurisdiction, prefecture, city=jurisdiction,
+                as_of=as_of, headers=headers,
             )
             found.append(
                 (
@@ -730,11 +735,18 @@ def nagoya_lodging() -> list[tuple[str, str, Reader]]:
     return [(url, NAGOYA_LODGING_PAGE, require_facilities(reader, "名古屋市: 旅館"))]
 
 
+def with_file_date(as_of: date | None, reader: Callable[..., Reader]) -> Reader:
+    """カタログに基準日が無ければ、ファイルの表題から読む"""
+    return lambda path: reader(as_of=as_of or register_date(tables.preamble(path)))(path)
+
+
 def bodik_permits(
     jurisdiction: str,
     prefecture: str,
     packages: dict[str, str],
     city: str | None = None,
+    area_code: str | None = None,
+    headers: dict[str, tuple[str, ...]] | None = None,
 ) -> Callable[[], list[tuple[str, str, Reader]]]:
     """旅館業・公衆浴場・興行場の許可台帳から、業種ごとに最新の全件一覧を読む。"""
 
@@ -744,9 +756,12 @@ def bodik_permits(
         for (url, page, resource), kind in zip(found, packages.values(), strict=True):
             title = re.sub(r"\d{4}\((令和\d+)\)年", r"\1年", resource.get("name") or "")
             as_of = register_date(title) or register_date(resource.get("description") or "")
-            reader = table_reader(
-                kind, jurisdiction, prefecture, city=city, as_of=as_of,
-                include_address_detail=True, use_industry_as_form=True,
+            reader = with_file_date(
+                as_of or to_date((re.search(r"(?<!\d)20\d{6}(?!\d)", title) or [None])[0]),
+                partial(
+                    table_reader, kind, jurisdiction, prefecture, city=city, area_code=area_code,
+                    include_address_detail=True, use_industry_as_form=True, headers=headers,
+                ),
             )
             result.append((url, page, require_facilities(reader, f"{jurisdiction}: {kind}")))
         return result
@@ -1045,15 +1060,20 @@ def kochi_city() -> list[tuple[str, str, Reader]]:
 TOKYO_CATALOG = "https://catalog.data.metro.tokyo.lg.jp"
 
 
-def tokyo_registers(ward: str, code: str) -> list[tuple[str, str, Reader]]:
+TOKYO_REGISTERS = {f"{kind}台帳": kind for kind in KINDS.values()}
+TOKYO_LODGING = {"宿泊施設（旅館台帳）": "旅館"}
+
+
+def tokyo_registers(
+    ward: str, code: str, registers: dict[str, str] = TOKYO_REGISTERS
+) -> list[tuple[str, str, Reader]]:
     # パッケージ名に年度が入るため、公開者と台帳名で検索する。
     packages = ckan_search(
         f"{TOKYO_CATALOG}/api/3",
-        f"organization:t{code} AND title:(理容所台帳 OR 美容所台帳 OR クリーニング所台帳)",
+        f"organization:t{code} AND title:({' OR '.join(registers)})",
     )
     files = []
-    for kind in KINDS.values():
-        title = f"{kind}台帳"
+    for title, kind in registers.items():
         candidates = [
             (
                 resource.get("last_modified") or resource["created"],
@@ -1695,6 +1715,70 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
             {kind: f"{name}施設一覧" for kind, name in KINDS.items()},
         ),
     ),
+    "osaka_lodging": (
+        "大阪府", "CC-BY-4.0",
+        bodik_permits("大阪府", "大阪府", {"270008_ryokan": "旅館"}),
+    ),
+    "neyagawa_lodging": (
+        "寝屋川市", "CC-BY-4.0",
+        bodik_permits(
+            "寝屋川市", "大阪府", {"272159_ryokan": "旅館"}, city="寝屋川市",
+            headers={"business_form": ("営業種別",), "address_detail": ("方書",)},
+        ),
+    ),
+    "yokkaichi_lodging": (
+        "四日市市", "CC-BY-4.0",
+        bodik_permits(
+            "四日市市", "三重県", {"242021_00114": "旅館"}, city="四日市市",
+            area_code="059", headers={"business_form": ("業態",)},
+        ),
+    ),
+    "otsu_permits": (
+        "大津市", "CC-BY",
+        bodik_permits("大津市", "滋賀県", {
+            "252018_p_56091": "旅館",
+            "252018_p_6814_1468218575630": "興行場",
+        }, city="大津市"),
+    ),
+    "funabashi_permits": (
+        "船橋市", "CC-BY-4.0",
+        bodik_permits("船橋市", "千葉県", {
+            "122041_20260401_seikatsueisei-eigyoushisetsu_ryokann": "旅館",
+            "122041_20260401_seikatsueisei-eigyoushisetsu_kousyuuyokujyou": "公衆浴場",
+            "122041_20260401_seikatsueisei-eigyoushisetsu_kougyoujyou": "興行場",
+        }, city="船橋市"),
+    ),
+    "meguro_theater": (
+        "目黒区", "CC-BY-4.0",
+        bodik_permits(
+            "目黒区", "東京都", {"131105_entertainment_place": "興行場"}, city="目黒区", area_code="03"
+        ),
+    ),
+    "yokosuka_lodging": (
+        "横須賀市", "CC-BY-4.0",
+        bodik_grouped(
+            "横須賀市", "神奈川県", "142018_00_19_environmental_sanitation_facilities",
+            {"旅館業一覧": "旅館"}, headers={"address": ("町名", "番地")},
+        ),
+    ),
+} | {
+    f"{source_id}_lodging": (
+        ward, "CC-BY-4.0", partial(tokyo_registers, ward, code, TOKYO_LODGING)
+    )
+    for source_id, ward, code in (
+        ("chiyoda", "千代田区", "131016"),
+        ("bunkyo", "文京区", "131059"),
+        ("taito", "台東区", "131067"),
+        ("koto", "江東区", "131083"),
+        ("shinagawa", "品川区", "131091"),
+        ("ota", "大田区", "131113"),
+        ("shibuya", "渋谷区", "131130"),
+        ("toshima", "豊島区", "131164"),
+        ("arakawa", "荒川区", "131181"),
+        ("itabashi", "板橋区", "131199"),
+        ("nerima", "練馬区", "131202"),
+        ("katsushika", "葛飾区", "131229"),
+    )
 }
 
 

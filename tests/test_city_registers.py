@@ -195,3 +195,51 @@ class PageLinkTests(TestCase):
         with patch.object(lists, "fetch", return_value=html.encode()):
             links = lists.full_list_links("https://example.org/list")
         self.assertEqual([link[2] for link in links], ["/current.csv", "/old.csv", "/previous.csv"])
+
+
+class LodgingRegisterTests(TestCase):
+    def read(self, files, text):
+        _, _, reader = files[0]
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "all.csv"
+            path.write_text(text)
+            return list(reader(path))
+
+    def bodik_files(self, source_id, resource):
+        resource = {"format": "CSV", "url": "https://example.org/all.csv"} | resource
+        with patch.object(lists.tables, "bodik_resources", return_value=[resource]):
+            return lists.SOURCES[source_id][2]()
+
+    def test_reads_reference_date_from_file_title(self):
+        [row] = self.read(
+            self.bodik_files("osaka_lodging", {"name": "営業許可施設一覧"}),
+            "営業許可施設一覧\n令和8年10月31日時点\n連番,名称,所在地,業種\n1,テスト旅館,○○市中央1-2-3,下宿営業\n",
+        )
+        self.assertEqual(row["as_of_date"], date(2026, 10, 31))
+        self.assertEqual(row["address"], "大阪府○○市中央1-2-3")
+        self.assertEqual(row["business_form"], "下宿営業")
+
+    def test_reads_compact_reference_date_from_resource_name(self):
+        [row] = self.read(
+            self.bodik_files("funabashi_permits", {"name": "20261001_施設一覧.csv"}),
+            "施設_名称,施設所在地,申請者_氏名,営業の種類\nテスト旅館,中央1-2-3,個人,簡易宿所営業\n",
+        )
+        self.assertEqual(row["as_of_date"], date(2026, 10, 1))
+        self.assertNotIn("個人", row.values())
+
+    def test_joins_address_columns(self):
+        [row] = self.read(
+            self.bodik_files("yokosuka_lodging", {"name": "旅館業一覧", "description": "令和8年11月末日現在"}),
+            "旅館業一覧,,,\n種   別,町　名,番　地,施設名称\n簡易宿所,中央町,1-2-3,テスト旅館\n",
+        )
+        self.assertEqual(row["address"], "神奈川県横須賀市中央町1-2-3")
+        self.assertEqual(row["business_form"], "簡易宿所")
+        self.assertEqual(row["facility_type"], "旅館")
+
+    def test_prefers_the_column_with_the_business_form(self):
+        [row] = self.read(
+            self.bodik_files("yokkaichi_lodging", {"name": "一覧（2026-11-30）"}),
+            "業種,業態,申請者氏名,施設住所,施設屋号,施設電話番号\n旅館業,旅館業(下宿営業),個人,中央1-2-3,テスト旅館,300-0000\n",
+        )
+        self.assertEqual(row["business_form"], "旅館業(下宿営業)")
+        self.assertEqual(row["phone"], "059-300-0000")
