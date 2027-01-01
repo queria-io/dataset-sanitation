@@ -705,36 +705,6 @@ def hamamatsu_permits() -> list[tuple[str, str, Reader]]:
     ]
 
 
-HIMEJI_API = "https://city.himeji.gkan.jp/gkan/api/3"
-HIMEJI_LISTS = {
-    "理容所一覧": "理容所", "美容所一覧": "美容所", "クリーニング所一覧": "クリーニング所",
-    "旅館業一覧": "旅館", "公衆浴場一覧": "公衆浴場", "興行場一覧": "興行場",
-}
-
-
-def himeji_city() -> list[tuple[str, str, Reader]]:
-    """姫路市。毎月 10 日時点の全件が業種ごとのページに積まれるので、最も新しい日付のものを読む"""
-    packages = {p["title"]: p for p in ckan_search(HIMEJI_API, "一覧")}
-    files = []
-    for title, kind in HIMEJI_LISTS.items():
-        dated = [
-            (as_of, resource["url"])
-            for resource in packages.get(title, {}).get("resources", [])
-            if "全件" in resource["name"] and (as_of := register_date(resource["name"]))
-        ]
-        if not dated:
-            raise SystemExit(f"姫路市: {title}の全件が見つからない")
-        as_of, url = max(dated)
-        reader = table_reader(
-            kind, "姫路市", "兵庫県", city="姫路市", area_code="079", as_of=as_of,
-            include_address_detail=True, use_industry_as_form=kind in LODGING_KINDS.values(),
-            headers={"address_detail": ("方書",)},
-        )
-        page = f"https://city.himeji.gkan.jp/gkan/dataset/{packages[title]['name']}"
-        files.append((url, page, require_facilities(reader, f"姫路市: {title}")))
-    return files
-
-
 UTSUNOMIYA_PERMITS = {
     "ryokanhoterushisetsuichiran": ("旅館", "旅館・ホテル"),
     "kanishukushoshisetsuichiran": ("旅館", "簡易宿所"),
@@ -1339,7 +1309,6 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
     "gifu": ("岐阜県・岐阜市", "CC-BY-2.0", gifu),
     "hamamatsu": ("浜松市", "CC-BY", hamamatsu),
     "hamamatsu_permits": ("浜松市", "CC-BY", hamamatsu_permits),
-    "himeji_city": ("姫路市", "CC-BY-4.0", himeji_city),
     "shizuoka_prefecture": ("静岡県", "CC-BY", shizuoka_prefecture),
     "nagoya_city": ("名古屋市", "CC-BY-4.0", nagoya),
     "kumamoto_city": ("熊本市", "CC-BY-4.0", kumamoto),

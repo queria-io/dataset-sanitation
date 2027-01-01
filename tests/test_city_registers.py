@@ -282,29 +282,8 @@ class LodgingRegisterTests(TestCase):
             with self.subTest(value=value):
                 self.assertEqual(lists.to_date(value), expected)
 
-    def test_himeji_reads_the_newest_full_list(self):
-        packages = [
-            {
-                "title": title, "name": title,
-                "resources": [
-                    {"name": "令和8年11月10日（全件）", "url": "https://example.org/old.csv"},
-                    {"name": "令和8年（2026年）12月10日（全件）", "url": "https://example.org/all.csv"},
-                    {"name": "令和8年12月31日（新規）", "url": "https://example.org/new.csv"},
-                ],
-            }
-            for title in lists.HIMEJI_LISTS
-        ]
-        with patch.object(lists, "ckan_search", return_value=packages):
-            files = lists.himeji_city()
-        self.assertEqual({url for url, _, _ in files}, {"https://example.org/all.csv"})
-        [row] = self.read(
-            files[3:],
-            "業種,施設名称,施設所在地,方書,施設電話番号\n簡易宿所営業,テスト旅館,中央1-2-3,○○ビル,200-0000\n",
-        )
-        self.assertEqual(row["address"], "兵庫県姫路市中央1-2-3 ○○ビル")
-        self.assertEqual(row["business_form"], "簡易宿所営業")
-        self.assertEqual(row["phone"], "079-200-0000")
-        self.assertEqual(row["as_of_date"], date(2026, 12, 10))
+    def test_reads_date_with_the_gregorian_year_in_parentheses(self):
+        self.assertEqual(lists.register_date("一覧（令和8年（2026年）3月31日現在）"), date(2026, 3, 31))
 
     def test_utsunomiya_sets_lodging_form_by_file(self):
         with patch.object(lists, "fetch", return_value=b'<a href="/download/all.csv">CSV</a>'):
