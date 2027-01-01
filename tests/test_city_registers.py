@@ -282,26 +282,6 @@ class LodgingRegisterTests(TestCase):
             with self.subTest(value=value):
                 self.assertEqual(lists.to_date(value), expected)
 
-    def test_aichi_joins_number_and_address_split_across_blank_headers(self):
-        html = "".join(
-            f'<a href="/{i}.csv">{title}一覧（令和8年3月31日現在に営業している施設）</a>'
-            f'<a href="/new{i}.csv">{title}一覧（令和8年4月に新規に確認を受けた施設）</a>'
-            for i, title in enumerate(lists.AICHI_KINDS)
-        )
-        with patch.object(lists, "fetch", return_value=html.encode()):
-            files = lists.aichi_prefecture()
-        self.assertEqual(len(files), len(lists.AICHI_KINDS))
-        [row] = self.read(
-            files[3:],
-            "旅館業一覧,,,,,,\n許可番号,,許可年月日,営業者氏名,施設名称,施設所在地,,旅館業の種別\n"
-            "7○保,第1-2号,R8.3.30,個人,テスト旅館,○○市中央1-2-3,○○ビル2階,簡易宿所\n",
-        )
-        self.assertEqual(row["facility_type"], "旅館")
-        self.assertEqual(row["address"], "愛知県○○市中央1-2-3 ○○ビル2階")
-        self.assertEqual(row["permit_number"], "7○保第1-2号")
-        self.assertEqual(row["as_of_date"], date(2026, 3, 31))
-        self.assertNotIn("個人", row.values())
-
     def test_himeji_reads_the_newest_full_list(self):
         packages = [
             {

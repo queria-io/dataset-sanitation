@@ -668,45 +668,6 @@ HAMAMATSU = {
     "cleaning_ippan": ("クリーニング", 12945),
     "cleaning_toritugi": ("クリーニング", 12944),
 }
-AICHI_PAGE = "https://www.pref.aichi.jp/soshiki/eisei/opendata-kankyo.html"
-AICHI_KINDS = ("理容所", "美容所", "クリーニング所", "旅館業", "公衆浴場", "興行場")
-
-
-def name_blank_headers(row: list[str]) -> list[str]:
-    """空の見出しに、左の見出しに「２」を付けた名前を付ける"""
-    return [name.strip() or f"{row[i - 1]}２" if i else name for i, name in enumerate(row)]
-
-
-def aichi_prefecture() -> list[tuple[str, str, Reader]]:
-    """愛知県。番号と所在地が 2 列に分かれ、右側の列の見出しは空になっている"""
-
-    def read(path: Path, *, reader: Callable[..., Reader]) -> Iterator[dict]:
-        rows = [
-            name_blank_headers(row) if "施設名称" in row else row for row in tables.csv_rows(path)
-        ]
-        number = "許可番号" if any("許可番号" in row for row in rows) else "確認番号"
-        named = path.with_name(f"{path.stem}_named.csv")
-        with named.open("w", encoding="utf-8", newline="") as file:
-            csv.writer(file).writerows(rows)
-        yield from reader(headers={"permit_number": (number, f"{number}２")})(named)
-
-    links = full_list_links(AICHI_PAGE)
-    files = []
-    for title in AICHI_KINDS:
-        url, as_of = next(
-            ((url, as_of) for url, text, _, as_of in links if text.startswith(f"{title}一覧")),
-            (None, None),
-        )
-        if url is None:
-            raise SystemExit(f"愛知県: {title}の全件一覧が見つからない")
-        reader = partial(
-            table_reader, LODGING_KINDS.get(title, title), "愛知県", "愛知県", as_of=as_of,
-            include_address_detail=True,
-        )
-        files.append((url, AICHI_PAGE, require_facilities(partial(read, reader=reader), f"愛知県: {title}")))
-    return files
-
-
 HAMAMATSU_PERMITS = {
     "ryokangyoudaityou": ("旅館", 12513),
     "kousyuyokujyo": ("公衆浴場", 12512),
@@ -1377,7 +1338,6 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
     "yokohama": ("横浜市", "CC-BY-4.0", yokohama),
     "gifu": ("岐阜県・岐阜市", "CC-BY-2.0", gifu),
     "hamamatsu": ("浜松市", "CC-BY", hamamatsu),
-    "aichi_prefecture": ("愛知県", "CC-BY-2.1-JP", aichi_prefecture),
     "hamamatsu_permits": ("浜松市", "CC-BY", hamamatsu_permits),
     "himeji_city": ("姫路市", "CC-BY-4.0", himeji_city),
     "shizuoka_prefecture": ("静岡県", "CC-BY", shizuoka_prefecture),
