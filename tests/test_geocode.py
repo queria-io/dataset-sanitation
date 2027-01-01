@@ -41,6 +41,15 @@ class Server(ThreadingHTTPServer):
 
 
 class GeocodeTimeoutTests(TestCase):
+    @patch.dict("os.environ", {"QUERIA_GEOCODE_OFFLINE": "1"})
+    def test_offline(self):
+        with patch.object(geocode, "request") as request:
+            rows = geocode.geocode(["a", "b"])
+            request.assert_not_called()
+            self.assertEqual(rows.schema, geocode.SCHEMA)
+            self.assertEqual(rows["address"].to_pylist(), ["a", "b"])
+            self.assertEqual(rows["latitude"].null_count, 2)
+
     def serve(self, slow: set[str]):
         handler = type("Handler", (Geocoder,), {"slow": slow})
         server = Server(("127.0.0.1", 0), handler)
@@ -60,7 +69,7 @@ class GeocodeTimeoutTests(TestCase):
 
     def test_timed_out_batch_counts_as_failed(self):
         self.serve(SLOW)
-        with patch.dict("os.environ", {"QUERIA_API_KEY": "test"}):
+        with patch.object(geocode.queria_token, "geocoder_token", lambda: "test", create=True):
             table = geocode.geocode(ADDRESSES).to_pylist()
         self.assertEqual([r["address"] for r in table], ADDRESSES)
         without = [r["address"] for r in table if r["latitude"] is None]
@@ -68,6 +77,6 @@ class GeocodeTimeoutTests(TestCase):
 
     def test_stops_when_timeouts_exceed_the_limit(self):
         self.serve({ADDRESSES[0], ADDRESSES[25], ADDRESSES[50]})
-        with patch.dict("os.environ", {"QUERIA_API_KEY": "test"}):
+        with patch.object(geocode.queria_token, "geocoder_token", lambda: "test", create=True):
             with self.assertRaisesRegex(RuntimeError, "3/40"):
                 geocode.geocode(ADDRESSES)

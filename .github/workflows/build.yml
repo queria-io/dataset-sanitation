@@ -24,8 +24,8 @@ jobs:
       - run: uv run dbt build --profiles-dir ci
         env:
           PYTHONPATH: .
-          QUERIA_API_KEY: ${{ secrets.QUERIA_API_KEY }}
-      - name: Count facilities with coordinates by source
+          QUERIA_GEOCODE_OFFLINE: "1"
+      - name: Count facilities with source coordinates by source
         run: |
           uv run python - <<'PY'
           import duckdb
