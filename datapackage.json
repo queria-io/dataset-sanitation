@@ -894,6 +894,14 @@
       "roles": [
         "rightsHolder"
       ]
+    },
+    {
+      "id": "kumamoto_prefecture",
+      "title": "熊本県",
+      "url": "https://www.pref.kumamoto.jp/",
+      "roles": [
+        "rightsHolder"
+      ]
     }
   ],
   "spatial_coverage": [

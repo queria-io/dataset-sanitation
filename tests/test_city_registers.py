@@ -281,3 +281,13 @@ class LodgingRegisterTests(TestCase):
         ):
             with self.subTest(value=value):
                 self.assertEqual(lists.to_date(value), expected)
+
+    def test_reads_date_with_the_gregorian_year_in_parentheses(self):
+        self.assertEqual(lists.register_date("一覧（令和8年（2026年）3月31日現在）"), date(2026, 3, 31))
+
+    def test_utsunomiya_sets_lodging_form_by_file(self):
+        with patch.object(lists, "fetch", return_value=b'<a href="/download/all.csv">CSV</a>'):
+            files = lists.utsunomiya_permits()
+        text = "営業施設名称,施設所在地\nテスト旅館,中央1-2-3\n"
+        forms = [self.read([file], text)[0]["business_form"] for file in files]
+        self.assertEqual(forms, ["旅館・ホテル", "簡易宿所", None, None])

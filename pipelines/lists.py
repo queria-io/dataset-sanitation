@@ -444,7 +444,7 @@ def file_links(page: str, *, heading: str | None = None) -> list[tuple[str, str]
 
 def register_date(text: str) -> date | None:
     """一覧の表題に含まれる基準日。年月だけの表記は月末と明記された場合に限る。"""
-    text = re.sub(r"\s+", "", text)
+    text = re.sub(r"\s+|[（(]\d{4}年[）)]", "", text)
     if day := to_date(text):
         return day
     if match := re.search(r"(?<!\d)\d{4}[-/年]\d{1,2}[-/月]\d{1,2}(?!\d)", text):
@@ -616,6 +616,12 @@ def toyonaka() -> list[tuple[str, str, Reader]]:
     ]
 
 
+MAEBASHI_LISTS = {
+    "理容所": "理容所", "美容所": "美容所", "クリーニング所": "クリーニング所",
+    "公衆浴場": "公衆浴場", "旅館": "旅館業",
+}
+
+
 def maebashi() -> list[tuple[str, str, Reader]]:
     package = "102016_eiseikensa02"
     archives = []
@@ -633,17 +639,18 @@ def maebashi() -> list[tuple[str, str, Reader]]:
 
     def reader(path: Path) -> Iterator[dict]:
         with zipfile.ZipFile(path, metadata_encoding="cp932") as archive:
-            for kind in KINDS.values():
+            for kind, title in MAEBASHI_LISTS.items():
                 members = [
                     name
                     for name in archive.namelist()
                     if Path(name).suffix.lower() == ".csv"
-                    and re.match(rf"^\d*{kind}施設一覧", Path(name).name)
+                    and re.match(rf"^\d*{title}施設一覧", Path(name).name)
                 ]
                 if len(members) != 1:
                     raise SystemExit(f"{package}: {kind}の一覧が一つに定まらない")
                 load = table_reader(
-                    kind, "前橋市", "群馬県", city="前橋市", as_of=as_of
+                    kind, "前橋市", "群馬県", city="前橋市", as_of=as_of,
+                    headers={"business_form": ("営業種別",)},
                 )
                 rows = iter(load(zipfile.Path(archive, members[0])))
                 first = next(rows, None)
@@ -661,6 +668,11 @@ HAMAMATSU = {
     "cleaning_ippan": ("クリーニング", 12945),
     "cleaning_toritugi": ("クリーニング", 12944),
 }
+HAMAMATSU_PERMITS = {
+    "ryokangyoudaityou": ("旅館", 12513),
+    "kousyuyokujyo": ("公衆浴場", 12512),
+    "kougyoujyo": ("興行場", 12516),
+}
 
 
 def hamamatsu() -> list[tuple[str, str, Reader]]:
@@ -672,6 +684,49 @@ def hamamatsu() -> list[tuple[str, str, Reader]]:
             table_reader(KINDS[kind], "浜松市", "静岡県"),
         )
         for name, (kind, package) in HAMAMATSU.items()
+    ]
+
+
+def hamamatsu_permits() -> list[tuple[str, str, Reader]]:
+    """浜松市の旅館業・公衆浴場・興行場の台帳。理容所などと同じ場所に置かれる"""
+    return [
+        (
+            f"https://static.hamamatsu.odpf.net/opendata/v01/{name}/{name}.csv",
+            f"https://opendata.pref.shizuoka.jp/dataset/{package}.html",
+            require_facilities(
+                table_reader(
+                    kind, "浜松市", "静岡県", include_address_detail=True,
+                    headers={"address_detail": ("施設_方書",)},
+                ),
+                f"浜松市: {kind}",
+            ),
+        )
+        for name, (kind, package) in HAMAMATSU_PERMITS.items()
+    ]
+
+
+UTSUNOMIYA_PERMITS = {
+    "ryokanhoterushisetsuichiran": ("旅館", "旅館・ホテル"),
+    "kanishukushoshisetsuichiran": ("旅館", "簡易宿所"),
+    "koushuuyokujoushisetsuichiran": ("公衆浴場", None),
+    "kougyoujoushisetsuichiran": ("興行場", None),
+}
+
+
+def utsunomiya_permits() -> list[tuple[str, str, Reader]]:
+    """宇都宮市の旅館業・公衆浴場・興行場。旅館・ホテルと簡易宿所はファイルで分かれる"""
+
+    def read(path: Path, *, reader: Reader, form: str | None) -> Iterator[dict]:
+        return ({**row, "business_form": form} for row in reader(path))
+
+    return [
+        (url, page, partial(read, reader=reader, form=form))
+        for package, (kind, form) in UTSUNOMIYA_PERMITS.items()
+        for url, page, reader in linked_files(
+            f"https://catalog.city.utsunomiya.tochigi.jp/dataset/{package}",
+            {kind: r"/download/.*\.csv$"}, "宇都宮市", "栃木県", city="宇都宮市", area_code="028",
+            headers={"name": ("営業施設名称",)},
+        )
     ]
 
 
@@ -1253,6 +1308,7 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
     "yokohama": ("横浜市", "CC-BY-4.0", yokohama),
     "gifu": ("岐阜県・岐阜市", "CC-BY-2.0", gifu),
     "hamamatsu": ("浜松市", "CC-BY", hamamatsu),
+    "hamamatsu_permits": ("浜松市", "CC-BY", hamamatsu_permits),
     "shizuoka_prefecture": ("静岡県", "CC-BY", shizuoka_prefecture),
     "nagoya_city": ("名古屋市", "CC-BY-4.0", nagoya),
     "kumamoto_city": ("熊本市", "CC-BY-4.0", kumamoto),
@@ -1287,6 +1343,17 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
     "naha_city_lodging": (
         "那覇市", "CC-BY-4.0",
         bodik_permits("那覇市", "沖縄県", {"472018_ryokangyo": "旅館"}, city="那覇市"),
+    ),
+    "kumamoto_lodging": (
+        "熊本県", "CC-BY-4.0",
+        bodik_permits("熊本県", "熊本県", {"430005_00338": "旅館"}),
+    ),
+    "shizuoka_city_permits": (
+        "静岡市", "CC-BY",
+        bodik_permits("静岡市", "静岡県", {
+            "221007_ryokan-20160331": "旅館",
+            "221007_kousyuyokujou-20160331": "公衆浴場",
+        }, city="静岡市"),
     ),
     "shizuoka_city_theater": (
         "静岡市", "CC-BY",
@@ -1471,6 +1538,9 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
                 "理容所施設一覧.xlsx": "理容",
                 "美容所施設一覧.xlsx": "美容",
                 "クリーニング所施設一覧.xlsx": "クリーニング",
+                "旅館業施設一覧.xlsx": "旅館",
+                "公衆浴場施設一覧.xlsx": "公衆浴場",
+                "興行場施設一覧.xlsx": "興行場",
             },
         ),
     ),
@@ -1649,6 +1719,7 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
             )
         ],
     ),
+    "utsunomiya_permits": ("宇都宮市", "CC-BY", utsunomiya_permits),
     "hachioji_city": (
         "八王子市", "CC-BY",
         lambda: linked_files(
@@ -1852,7 +1923,11 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
     "meguro_theater": (
         "目黒区", "CC-BY-4.0",
         bodik_permits(
-            "目黒区", "東京都", {"131105_entertainment_place": "興行場"}, city="目黒区", area_code="03"
+            "目黒区", "東京都", {
+                "131105_entertainment_place": "興行場",
+                "131105_ryokan": "旅館",
+                "131105_publicbath": "公衆浴場",
+            }, city="目黒区", area_code="03",
         ),
     ),
     "yokosuka_lodging": (
