@@ -158,6 +158,8 @@ def pick(row: dict, *suffixes: str):
 # ---- 配布元ごとの読み方。どれも (ファイルの URL, 掲載ページ, 行の取り出し) の列を返す ----
 
 Reader = Callable[[Path], Iterator[dict]]
+#: assets.queria.io に置くファイル。(ファイルの URL, 掲載ページ, 種類, 基準日)。種類と基準日は、行や中身から読むときは None
+SnapshotFile = tuple[str, str, str | None, date | None]
 
 NAGANO_PAGE = (
     "https://www.pref.nagano.lg.jp/shokusei/kenko/shokuhin/seikatsu/opendata.html"
@@ -668,6 +670,50 @@ HAMAMATSU = {
     "cleaning_ippan": ("クリーニング", 12945),
     "cleaning_toritugi": ("クリーニング", 12944),
 }
+AICHI_PAGE = "https://www.pref.aichi.jp/soshiki/eisei/opendata-kankyo.html"
+AICHI_KINDS = ("理容所", "美容所", "クリーニング所", "旅館業", "公衆浴場", "興行場")
+
+
+def name_blank_headers(row: list[str]) -> list[str]:
+    """空の見出しに、左の見出しに「２」を付けた名前を付ける"""
+    return [name.strip() or f"{row[i - 1]}２" if i else name for i, name in enumerate(row)]
+
+
+def aichi_files() -> list[SnapshotFile]:
+    """愛知県の業種ごとの全件一覧。基準日はリンクの文言にあるので、目録に残す"""
+    links = full_list_links(AICHI_PAGE)
+    files = []
+    for title in AICHI_KINDS:
+        found = [(url, as_of) for url, text, _, as_of in links if text.startswith(f"{title}一覧")]
+        if not found:
+            raise SystemExit(f"愛知県: {title}の全件一覧が見つからない")
+        url, as_of = found[0]
+        files.append((url, AICHI_PAGE, LODGING_KINDS.get(title, title), as_of))
+    return files
+
+
+def read_aichi(kind: str, as_of: date | None, path: Path) -> Iterator[dict]:
+    """番号と所在地が 2 列に分かれ、右側の列の見出しは空になっている"""
+    rows = [name_blank_headers(row) if "施設名称" in row else row for row in tables.csv_rows(path)]
+    number = "許可番号" if any("許可番号" in row for row in rows) else "確認番号"
+    named = path.with_name(f"{path.stem}_named.csv")
+    with named.open("w", encoding="utf-8", newline="") as file:
+        csv.writer(file).writerows(rows)
+    reader = table_reader(
+        kind, "愛知県", "愛知県", as_of=as_of, include_address_detail=True,
+        headers={"permit_number": (number, f"{number}２")},
+    )
+    yield from reader(named)
+
+
+def aichi_prefecture() -> list[tuple[str, str, Reader]]:
+    return [
+        (f["url"], f["page_url"],
+         require_facilities(partial(read_aichi, f["kind"], snapshot_as_of(f)), f"愛知県: {f['kind']}"))
+        for f in snapshot("aichi_prefecture")["files"]
+    ]
+
+
 HAMAMATSU_PERMITS = {
     "ryokangyoudaityou": ("旅館", 12513),
     "kousyuyokujyo": ("公衆浴場", 12512),
@@ -702,6 +748,46 @@ def hamamatsu_permits() -> list[tuple[str, str, Reader]]:
             ),
         )
         for name, (kind, package) in HAMAMATSU_PERMITS.items()
+    ]
+
+
+HIMEJI_API = "https://city.himeji.gkan.jp/gkan/api/3"
+HIMEJI_LISTS = {
+    "理容所一覧": "理容所", "美容所一覧": "美容所", "クリーニング所一覧": "クリーニング所",
+    "旅館業一覧": "旅館", "公衆浴場一覧": "公衆浴場", "興行場一覧": "興行場",
+}
+
+
+def himeji_files() -> list[SnapshotFile]:
+    """姫路市。毎月 10 日時点の全件が業種ごとのページに積まれるので、最も新しい日付のものを選ぶ"""
+    packages = {p["title"]: p for p in ckan_search(HIMEJI_API, "一覧")}
+    files = []
+    for title, kind in HIMEJI_LISTS.items():
+        dated = [
+            (as_of, resource["url"])
+            for resource in packages.get(title, {}).get("resources", [])
+            if "全件" in resource["name"] and (as_of := register_date(resource["name"]))
+        ]
+        if not dated:
+            raise SystemExit(f"姫路市: {title}の全件が見つからない")
+        as_of, url = max(dated)
+        page = f"https://city.himeji.gkan.jp/gkan/dataset/{packages[title]['name']}"
+        files.append((url, page, kind, as_of))
+    return files
+
+
+def himeji_city() -> list[tuple[str, str, Reader]]:
+    return [
+        (f["url"], f["page_url"], require_facilities(
+            table_reader(
+                f["kind"], "姫路市", "兵庫県", city="姫路市", area_code="079",
+                as_of=snapshot_as_of(f), include_address_detail=True,
+                use_industry_as_form=f["kind"] in LODGING_KINDS.values(),
+                headers={"address_detail": ("方書",)},
+            ),
+            f"姫路市: {f['kind']}",
+        ))
+        for f in snapshot("himeji_city")["files"]
     ]
 
 
@@ -1222,14 +1308,19 @@ MINATO = "https://opendata.city.minato.tokyo.jp"
 NAKANO_PACKAGE = "t131148d0000000130"
 NAKANO_PAGE = "https://www2.wagmap.jp/nakanodatamap/OpenDataDetail?lid=5000793&mids=44"
 
-#: 区のサーバーから GitHub Actions では取得できない（港区は HTTP 403、中野区は接続タイムアウト）ので、
+#: 配布元のサーバーから GitHub Actions では取得できない（中野区は接続タイムアウト、ほかは HTTP 403）ので、
 #: 日本から取得して assets.queria.io に置いたファイルを読む。置き直しは scripts/refresh_snapshots.py
-SNAPSHOTS = {"minato": "20261224", "nakano": "20261224"}
+SNAPSHOTS = {
+    "minato": "20261224",
+    "nakano": "20261224",
+    "aichi_prefecture": "20270102",
+    "himeji_city": "20270102",
+}
 SNAPSHOT_BASE = "https://assets.queria.io/sanitation"
 
 
-def minato_files() -> list[tuple[str, str, str]]:
-    """港区の全件一覧を (ファイルの URL, 掲載ページ, 種類) で返す。同じパッケージの新規・廃止一覧は除く"""
+def minato_files() -> list[SnapshotFile]:
+    """港区の全件一覧。基準日は CSV の中にある。同じパッケージの新規・廃止一覧は除く"""
     files = []
     for package, kind in (
         ("riyou", "理容所"),
@@ -1238,12 +1329,12 @@ def minato_files() -> list[tuple[str, str, str]]:
     ):
         resources = ckan_resources(f"{MINATO}/api/3", package)
         [url] = [r["url"] for r in resources if r["name"] == f"{kind}一覧"]
-        files.append((url, f"{MINATO}/dataset/{package}", kind))
+        files.append((url, f"{MINATO}/dataset/{package}", kind, None))
     return files
 
 
-def nakano_files() -> list[tuple[str, str, str | None]]:
-    """中野区の環境衛生施設の CSV を (ファイルの URL, 掲載ページ, 種類) で返す。種類は行の「業種」で読む
+def nakano_files() -> list[SnapshotFile]:
+    """中野区の環境衛生施設の CSV。種類は行の「業種」で読む
 
     配布 URL は東京都のカタログから読み、掲載ページは区のオープンデータカタログサイトにする。
     """
@@ -1253,7 +1344,7 @@ def nakano_files() -> list[tuple[str, str, str | None]]:
         for r in resources
         if r["url"].lower().endswith(".csv") and r["name"] == "環境衛生施設"
     ]
-    return [(url, NAKANO_PAGE, None)]
+    return [(url, NAKANO_PAGE, None, None)]
 
 
 @cache
@@ -1261,6 +1352,10 @@ def snapshot(source_id: str) -> dict:
     """assets.queria.io に置いた目録。files の各要素は取得元の URL・掲載ページ・種類と source_file の行"""
     url = f"{SNAPSHOT_BASE}/{source_id}-{SNAPSHOTS[source_id]}.json"
     return json.loads(fetch(url, user_agent=USER_AGENT))
+
+
+def snapshot_as_of(entry: dict) -> date | None:
+    return date.fromisoformat(entry["as_of_date"]) if entry.get("as_of_date") else None
 
 
 def snapshot_url(source_id: str, name: str) -> str:
@@ -1308,7 +1403,9 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
     "yokohama": ("横浜市", "CC-BY-4.0", yokohama),
     "gifu": ("岐阜県・岐阜市", "CC-BY-2.0", gifu),
     "hamamatsu": ("浜松市", "CC-BY", hamamatsu),
+    "aichi_prefecture": ("愛知県", "CC-BY-2.1-JP", aichi_prefecture),
     "hamamatsu_permits": ("浜松市", "CC-BY", hamamatsu_permits),
+    "himeji_city": ("姫路市", "CC-BY-4.0", himeji_city),
     "shizuoka_prefecture": ("静岡県", "CC-BY", shizuoka_prefecture),
     "nagoya_city": ("名古屋市", "CC-BY-4.0", nagoya),
     "kumamoto_city": ("熊本市", "CC-BY-4.0", kumamoto),
