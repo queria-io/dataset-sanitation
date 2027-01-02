@@ -74,6 +74,7 @@ sources:
 - kawasaki_city
 - fujisawa_city
 - toyama_prefecture
+- toyama_prefecture_lodging
 - toyama_city
 - nagano_city
 - kyoto_city

@@ -109,6 +109,24 @@ class NorthernRegisterTests(TestCase):
         self.assertEqual({row["as_of_date"] for row in rows}, {date(2026, 3, 31)})
         self.assertEqual({row["confirmed_date"] for row in rows}, {date(1980, 3, 21)})
 
+    def test_toyama_prefecture_lodging_reads_form_and_excludes_city_and_owner_names(self):
+        with patch.object(lists, "fetch") as fetch:
+            files = lists.toyama_prefecture_lodging()
+        fetch.assert_not_called()
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "register.xlsx"
+            book = openpyxl.Workbook()
+            sheet = book.active
+            sheet.append(["種別", "施設名称", "施設所在地", "種別", "開設者氏名", "確認年月日"])
+            sheet.append(["簡易宿所", "○○荘", "○○市中央", 3, "開設者", "令和2年3月21日"])
+            sheet.append(["簡易宿所", "民宿甲乙", "○○市中央", 3, "甲 乙", "令和2年3月21日"])
+            sheet.append(["簡易宿所", "○○支店", "富山市○○町", 3, "株式会社○○", None])
+            book.save(path)
+            rows = [row for _, _, reader in files for row in reader(path)]
+        self.assertEqual([row["facility_type"] for row in rows], ["旅館", "公衆浴場", "興行場"])
+        self.assertEqual({(row["name"], row["business_form"]) for row in rows}, {("○○荘", "簡易宿所")})
+        self.assertEqual({row["as_of_date"] for row in rows}, {date(2025, 3, 31)})
+
     def test_fujisawa_matches_latest_full_csv_by_table_title(self):
         html = """
             <strong>理容所一覧</strong><table><a href="new.csv">2024年3月末現在</a></table>
