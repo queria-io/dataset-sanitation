@@ -65,8 +65,8 @@ class WardRegisterTests(TestCase):
 
         with patch.object(lists, "ckan_resources", side_effect=resources):
             files = lists.minato_files()
-        self.assertEqual([url for url, _, _ in files], ["一覧"] * 3)
-        self.assertEqual([kind for _, _, kind in files], ["理容所", "美容所", "クリーニング所"])
+        self.assertEqual([url for url, _, _, _ in files], ["一覧"] * 3)
+        self.assertEqual([kind for _, _, kind, _ in files], ["理容所", "美容所", "クリーニング所"])
 
     def test_minato_reads_snapshot_and_footer(self):
         manifest = {
@@ -99,7 +99,7 @@ class WardRegisterTests(TestCase):
             {"url": "https://example.org/all.csv", "name": "環境衛生施設"},
         ]
         with patch.object(lists, "ckan_resources", return_value=resources):
-            [(url, _, kind)] = lists.nakano_files()
+            [(url, _, kind, _)] = lists.nakano_files()
         self.assertEqual(url, "https://example.org/all.csv")
         self.assertIsNone(kind)
 
