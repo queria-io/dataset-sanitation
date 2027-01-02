@@ -100,7 +100,6 @@ sources:
 - setagaya
 - nakano
 - edogawa
-- aichi_prefecture
 - himeji_city
 columns:
 - name: source_id

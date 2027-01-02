@@ -1,4 +1,4 @@
-"""港区・中野区・愛知県・姫路市の一覧を日本から取得し、assets.queria.io に置く。
+"""港区・中野区・姫路市の一覧を日本から取得し、assets.queria.io に置く。
 
 配布元のサーバーから GitHub Actions では取得できないので、ビルドはここで置いたファイルを読む。
 日本の回線から `uv run python scripts/refresh_snapshots.py --upload` で実行し、出力された日付を
@@ -21,14 +21,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from shared.fetch import fetch_file  # noqa: E402
 
-from pipelines.lists import USER_AGENT, aichi_files, himeji_files, minato_files, nakano_files  # noqa: E402
+from pipelines.lists import USER_AGENT, himeji_files, minato_files, nakano_files  # noqa: E402
 
 BUCKET = "queria-assets"
 PREFIX = "sanitation"
 LISTINGS = {
     "minato": minato_files,
     "nakano": nakano_files,
-    "aichi_prefecture": aichi_files,
     "himeji_city": himeji_files,
 }
 
