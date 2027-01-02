@@ -962,35 +962,64 @@ TOYAMA_PREFECTURE_REGISTERS = (
 )
 
 
+TOYAMA_PREFECTURE_LODGING_AS_OF = date(2025, 3, 31)
+# 2026年5月に閉鎖した旧ポータルで CC BY として公開された一覧。配布URLは引き続き取得できる。
+TOYAMA_PREFECTURE_LODGING_PAGE = (
+    "https://www.pref.toyama.jp/140521/kensei/kenseiunei/jouhouka/kj00020546/opendata-togo.html"
+)
+TOYAMA_PREFECTURE_LODGING = (
+    ("旅館", "https://toyama-pref.box.com/shared/static/v18ls7kzo7d9ma6ogxfqb9rit67f9s9f.xlsx"),
+    ("公衆浴場", "https://toyama-pref.box.com/shared/static/os1wie1qnyy9eh2jpj8o58l2oiv6bunf.xlsx"),
+    ("興行場", "https://toyama-pref.box.com/shared/static/clqu7pwe8rcoyythpn222ix45hq8bodd.xlsx"),
+)
+
+
+def read_toyama_prefecture(path: Path, *, reader: Reader) -> Iterator[dict]:
+    """富山市の行と、施設名称に開設者個人の氏名を含む行を除く"""
+    def normalize(value) -> str:
+        return tables.key(normalize_unicode("NFKC", str(value or "")))
+
+    rows = tables.excel_rows(path)
+    header = [tables.key(value) for value in next(rows)]
+    name_col = header.index("施設名称")
+    address_col = header.index("施設所在地")
+    owner_col = header.index("開設者氏名")
+    corporation = re.compile(r"株式会社|有限会社|合同会社|合資会社|合名会社|法人|協同組合|\(株\)|\(有\)")
+    private_names = set()
+    for row in rows:
+        owner = normalize(row[owner_col])
+        name = normalize(row[name_col])
+        if owner and owner in name and not corporation.search(owner):
+            private_names.add((name, normalize(row[address_col]).removeprefix("富山県")))
+    for row in reader(path):
+        address = normalize(row["address"]).removeprefix("富山県")
+        if not address.startswith("富山市") and (normalize(row["name"]), address) not in private_names:
+            yield row
+
+
+def toyama_prefecture_reader(kind: str, as_of: date, label: str) -> Reader:
+    reader = table_reader(kind, "富山県", "富山県", as_of=as_of)
+    return require_facilities(partial(read_toyama_prefecture, reader=reader), label)
+
+
 def toyama_prefecture() -> list[tuple[str, str, Reader]]:
     """県が公開する基準日付きの全件一覧。富山市は市の一覧から取り込む。"""
-    def read(path: Path, *, reader: Reader) -> Iterator[dict]:
-        def normalize(value) -> str:
-            return tables.key(normalize_unicode("NFKC", str(value or "")))
+    return [
+        (url, page, toyama_prefecture_reader(kind, TOYAMA_PREFECTURE_AS_OF, page))
+        for package, kind, url in TOYAMA_PREFECTURE_REGISTERS
+        for page in [f"{TOYAMA_PREFECTURE_CATALOG}/dataset/{package}"]
+    ]
 
-        rows = tables.excel_rows(path)
-        header = [tables.key(value) for value in next(rows)]
-        name_col = header.index("施設名称")
-        address_col = header.index("施設所在地")
-        owner_col = header.index("開設者氏名")
-        corporation = re.compile(r"株式会社|有限会社|合同会社|合資会社|合名会社|法人|協同組合|\(株\)|\(有\)")
-        private_names = set()
-        for row in rows:
-            owner = normalize(row[owner_col])
-            name = normalize(row[name_col])
-            if owner and owner in name and not corporation.search(owner):
-                private_names.add((name, normalize(row[address_col]).removeprefix("富山県")))
-        for row in reader(path):
-            address = normalize(row["address"]).removeprefix("富山県")
-            if not address.startswith("富山市") and (normalize(row["name"]), address) not in private_names:
-                yield row
 
-    files = []
-    for package, kind, url in TOYAMA_PREFECTURE_REGISTERS:
-        page = f"{TOYAMA_PREFECTURE_CATALOG}/dataset/{package}"
-        reader = table_reader(kind, "富山県", "富山県", as_of=TOYAMA_PREFECTURE_AS_OF)
-        files.append((url, page, require_facilities(partial(read, reader=reader), page)))
-    return files
+def toyama_prefecture_lodging() -> list[tuple[str, str, Reader]]:
+    return [
+        (
+            url,
+            TOYAMA_PREFECTURE_LODGING_PAGE,
+            toyama_prefecture_reader(kind, TOYAMA_PREFECTURE_LODGING_AS_OF, f"富山県: {kind}"),
+        )
+        for kind, url in TOYAMA_PREFECTURE_LODGING
+    ]
 
 
 def ehime() -> list[tuple[str, str, Reader]]:
@@ -1741,6 +1770,7 @@ SOURCES: dict[str, tuple[str, str, Callable[[], list[tuple[str, str, Reader]]]]]
     ),
     "fujisawa_city": ("藤沢市", "CC-BY-4.0", fujisawa),
     "toyama_prefecture": ("富山県", "CC0-1.0", toyama_prefecture),
+    "toyama_prefecture_lodging": ("富山県", "CC-BY", toyama_prefecture_lodging),
     "toyama_city": (
         "富山市", "CC-BY",
         lambda: [

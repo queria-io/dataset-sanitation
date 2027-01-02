@@ -57,6 +57,7 @@
 | [川崎市](https://www.city.kawasaki.jp/350/page/0000120745.html) | 川崎市 | 理容所・美容所・クリーニング所・旅館・公衆浴場・興行場 | CC BY 4.0 |
 | [藤沢市](https://www.city.fujisawa.kanagawa.jp/seiei/kankyouopendate.html) | 藤沢市 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
 | 富山県 | 富山県（富山市を除く） | [理容所](https://ckan.tdcp.pref.toyama.jp/dataset/list-of-licensed-barber-shops)・[美容所](https://ckan.tdcp.pref.toyama.jp/dataset/list-of-licensed-beauty-salons)・[クリーニング所](https://ckan.tdcp.pref.toyama.jp/dataset/list-of-licensed-cleaning-facilities) | CC0 1.0 |
+| [富山県オープンデータポータルサイト](https://www.pref.toyama.jp/140521/kensei/kenseiunei/jouhouka/kj00020546/opendata-togo.html)（2026年5月に閉鎖） | 富山県（富山市を除く） | 旅館・公衆浴場・興行場 | CC BY |
 | 富山市 | 富山市 | [理容所](https://opdt.city.toyama.lg.jp/dataset/seikatsu-eisei02)・[美容所](https://opdt.city.toyama.lg.jp/dataset/seikatsu-eisei03)・[クリーニング所](https://opdt.city.toyama.lg.jp/dataset/seikatsu-eisei06)・[公衆浴場](https://opdt.city.toyama.lg.jp/dataset/seikatsu-eisei04)・[旅館](https://opdt.city.toyama.lg.jp/dataset/seikatsu-eisei05) | CC BY |
 | [長野市](https://www.city.nagano.nagano.jp/n023500/contents/p004876.html) | 長野市 | 理容所・美容所・クリーニング所・旅館・公衆浴場・興行場 | CC BY 4.0 |
 | [京都市](https://data.city.kyoto.lg.jp/dataset/00530/?page=1) | 京都市 | 理容所・美容所・クリーニング所 | CC BY 4.0 |
@@ -118,6 +119,7 @@ ORDER BY salons DESC;
 - 浜松市と宇都宮市の旅館・公衆浴場・興行場は、一覧の基準日を日付で特定できないため `as_of_date` が空です
 - 港区・中野区は、区のサーバーから GitHub Actions で取得できないため、日本の回線で取得したファイルを [assets.queria.io](https://assets.queria.io) に置いて読みます。`registry.source_files` の `url` と `retrieved_at` は区のサーバーから取得したときのものです
 - 富山県は、県の掲載ページで確認した2026年3月31日時点のExcelを配布URLから取得します。次の全件一覧が出たら、`pipelines/lists.py` の配布URLと基準日を更新します
+- 富山県の旅館・公衆浴場・興行場は、2026年5月に閉鎖した県の旧ポータルが公開した2025年3月31日時点の一覧です。その後に許可を受けた施設と廃業した施設は反映されていません
 - 緯度経度と市区町村コード（`latitude`・`longitude`・`city_code`）は、所在地から [Queria の geocoder](https://geocoder.queria.io) で求めたものです。`geocoding_level` が `city` の行は市区町村の代表点です
 
 ## 港区・中野区のファイルの置き直し
@@ -143,7 +145,7 @@ uv run python scripts/refresh_snapshots.py --upload
 
 収録している配布元は、長野県（長野市・松本市を除く）・岐阜県・岐阜市・横浜市と、BODIK オープンデータカタログに一覧を載せている大阪府・三重県・大分県・静岡市・福岡市・寝屋川市・四日市市・大津市・船橋市・目黒区・大分市・長崎市・鹿角市・北九州市・豊田市・横須賀市・豊中市・前橋市、静岡県オープンデータカタログの静岡県と浜松市、名古屋市、熊本市です。
 
-北海道の道立13保健所と、札幌市・盛岡市・秋田市・福島市・いわき市・水戸市・宇都宮市・八王子市・川崎市・藤沢市・富山市・長野市・京都市・吹田市・兵庫県・神戸市・奈良市・島根県・松江市・福山市・愛媛県・松山市・高知市・千代田区・文京区・大田区・渋谷区・豊島区・荒川区・葛飾区・港区・台東区・品川区・世田谷区・中野区・江戸川区の一覧も加工して収録しています。旅館業は熊本県・静岡市・浜松市・宇都宮市・前橋市・豊田市・大阪府・大阪市・寝屋川市・福岡市・北九州市・大分県・三重県・四日市市・那覇市・名古屋市・大津市・船橋市・横須賀市と、東京都の 13 区（目黒区・千代田区・文京区・台東区・江東区・品川区・大田区・渋谷区・豊島区・荒川区・板橋区・練馬区・葛飾区）、公衆浴場は大分県・福岡市・船橋市・静岡市・浜松市・宇都宮市・前橋市・豊田市・目黒区、興行場は大分県・静岡市・浜松市・宇都宮市・豊田市・大津市・船橋市・目黒区の一覧を収録しています。各行の publisher・source_page_url・source_url・license_id で公開者・掲載ページ・ファイル・利用条件を確認できます。
+北海道の道立13保健所と、札幌市・盛岡市・秋田市・福島市・いわき市・水戸市・宇都宮市・八王子市・川崎市・藤沢市・富山市・長野市・京都市・吹田市・兵庫県・神戸市・奈良市・島根県・松江市・福山市・愛媛県・松山市・高知市・千代田区・文京区・大田区・渋谷区・豊島区・荒川区・葛飾区・港区・台東区・品川区・世田谷区・中野区・江戸川区の一覧も加工して収録しています。旅館業は富山県・熊本県・静岡市・浜松市・宇都宮市・前橋市・豊田市・大阪府・大阪市・寝屋川市・福岡市・北九州市・大分県・三重県・四日市市・那覇市・名古屋市・大津市・船橋市・横須賀市と、東京都の 13 区（目黒区・千代田区・文京区・台東区・江東区・品川区・大田区・渋谷区・豊島区・荒川区・板橋区・練馬区・葛飾区）、公衆浴場は富山県・大分県・福岡市・船橋市・静岡市・浜松市・宇都宮市・前橋市・豊田市・目黒区、興行場は富山県・大分県・静岡市・浜松市・宇都宮市・豊田市・大津市・船橋市・目黒区の一覧を収録しています。各行の publisher・source_page_url・source_url・license_id で公開者・掲載ページ・ファイル・利用条件を確認できます。
 
 ## ライセンス
 
